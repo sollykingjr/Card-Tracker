@@ -1333,7 +1333,13 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
   }
 }
 
+// Auctions past their end time are hidden everywhere in the list and its counts
+function srIsEndedAuction(item) {
+  return item.type === 'Auction' && !!item.endDate && new Date(item.endDate) <= Date.now();
+}
+
 function updateDigestCount(items, showAll = false) {
+  items = items.filter(i => !srIsEndedAuction(i));
   const countEl = document.getElementById('sr-digest-count');
   if (!countEl) return;
   const unseen = items.filter(i => !i.seen).length;
@@ -1415,7 +1421,7 @@ function renderDigestItems(allItems, sortMode, filterText, key, showAll = false)
   const list = document.getElementById('sr-digest-list');
   if (!list) return;
 
-  let items = [...allItems];
+  let items = allItems.filter(item => !srIsEndedAuction(item));
 
   // Filter to unseen only unless showAll
   if (!showAll) {
