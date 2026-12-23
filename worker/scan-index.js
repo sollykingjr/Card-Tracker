@@ -2,10 +2,10 @@
 // Replaces per-card, per-page Drive lookups. Rebuilt only on request (Settings →
 // Refresh all photos) from a single paged Drive listing. Own scans win over COMC images.
 import { getGoogleAccessToken } from './cardmeta.js';
+import { getComcFolderIds } from './comc-folders.js';
 
 const INDEX_KEY = 'scan-index';
 const VERSION_KEY = 'scan-index-version';
-const COMC_FOLDER_ID = '19S73azDgJwYkqfkMsx6c1nlp2XN5pjT0';
 
 function json(data, status, cors) {
   return new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -13,9 +13,9 @@ function json(data, status, cors) {
 
 // Same rules as the old per-card lookup: prefer non-COMC files; "back" in the name is the back.
 // Returns [frontId|null, backId|null, fromComc 0/1] or null if no files.
-function pickScans(files) {
+function pickScans(files, comcIds) {
   if (!files || !files.length) return null;
-  const isComc = f => (f.parents || []).includes(COMC_FOLDER_ID);
+  const isComc = f => (f.parents || []).some(p => comcIds.has(p));
   const own = files.filter(f => !isComc(f));
   const use = own.length ? own : files;
   const back = use.find(f => /back/i.test(f.name));
@@ -41,7 +41,7 @@ async function listAllDriveImages(token) {
 
 // Matches files to cards the way the old lookup did ("file name contains the item ID").
 // Numeric IDs use a digit-run lookup (fast); anything else falls back to a substring scan.
-function buildMap(files, itemIds) {
+function buildMap(files, itemIds, comcIds) {
   const byNumber = new Map();
   for (const f of files) {
     for (const run of new Set((f.name || '').match(/\d+/g) || [])) {
@@ -54,7 +54,7 @@ function buildMap(files, itemIds) {
     const matches = /^\d+$/.test(id)
       ? (byNumber.get(id) || [])
       : files.filter(f => (f.name || '').includes(id));
-    const picked = pickScans(matches);
+    const picked = pickScans(matches, comcIds);
     if (picked) map[id] = picked;
   }
   return map;
@@ -93,7 +93,8 @@ export async function handleScanIndexRebuild(request, env, cors) {
 
     const token = await getGoogleAccessToken(env);
     const { files, pages } = await listAllDriveImages(token);
-    const map = buildMap(files, itemIds);
+    const comcIds = await getComcFolderIds(env, token, true);
+    const map = buildMap(files, itemIds, comcIds);
 
     const entries = Object.values(map);
     const counts = {
@@ -125,7 +126,7 @@ export async function handleScanIndexUpdate(request, env, cors) {
     const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,parents)&pageSize=20`, { headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
     if (!res.ok) return json({ error: `Drive lookup failed (${res.status})` }, 502, cors);
-    const entry = pickScans(data.files || []);
+    const entry = pickScans(data.files || [], await getComcFolderIds(env, token, true));
 
     const index = (await loadIndex(env)) || { builtAt: null, counts: null, map: {} };
     if (entry) index.map[itemId] = entry; else delete index.map[itemId];

@@ -1,4 +1,5 @@
 import { getIndexedFileId } from './scan-index.js';
+import { getComcFolderIds } from './comc-folders.js';
 // ── cardmeta.js — card scans, tags/In-Hand, COMC tracking, sheet overrides
 
 export async function handleScan(request, env, cors) {
@@ -21,8 +22,8 @@ export async function handleScan(request, env, cors) {
     const driveData = await driveRes.json();
     const allFiles = driveData.files || [];
 
-    const COMC_FOLDER_ID = '19S73azDgJwYkqfkMsx6c1nlp2XN5pjT0';
-    const isComc = f => (f.parents || []).includes(COMC_FOLDER_ID);
+    const comcIds = await getComcFolderIds(env, token);
+    const isComc = f => (f.parents || []).some(p => comcIds.has(p));
     const nonComcFiles = allFiles.filter(f => !isComc(f));
     const files = nonComcFiles.length > 0 ? nonComcFiles : allFiles;
 
@@ -329,8 +330,8 @@ export async function handleCardImage(request, env, cors) {
       const driveData = await driveRes.json();
       const allFiles = driveData.files || [];
 
-      const COMC_FOLDER_ID = '19S73azDgJwYkqfkMsx6c1nlp2XN5pjT0';
-      const isComc = f => (f.parents || []).includes(COMC_FOLDER_ID);
+      const comcIds = await getComcFolderIds(env, token);
+      const isComc = f => (f.parents || []).some(p => comcIds.has(p));
       const nonComcFiles = allFiles.filter(f => !isComc(f));
       const files = nonComcFiles.length > 0 ? nonComcFiles : allFiles;
 
