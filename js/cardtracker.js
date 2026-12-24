@@ -16,7 +16,6 @@ let ctFilterGraded = false;      // checked = only graded
 let ctFilterInHand = false;      // checked = only in-hand
 let ctFilterListed = 'all';      // 'all' | 'exclude' | 'only' (tagged Listed)
 let ctFilterPhoto = 'all';       // 'all' | 'none' (no photo) | 'needscan' (in hand, no scan of yours)
-let ctFilterComc = 'all';        // 'all' | 'exclude' | 'only' (bought on COMC)
 let ctFilterTagsAny = [];        // OR within category (set by the Ready to List shortcut)
 
 // ── Filter shortcuts ── one preset of filters per tile. To add one, add an entry here.
@@ -500,7 +499,6 @@ function ctFiltersActiveCount() {
   if (ctFilterTags.length) n++;
   if (ctFilterTagsAny.length) n++;
   if (ctFilterPhoto !== 'all') n++;
-  if (ctFilterComc !== 'all') n++;
   if (ctFilterSports.length) n++;
   if (ctFilterYears.length) n++;
   if (ctFilterSets.length) n++;
@@ -528,13 +526,6 @@ function ctFilterPanelHTML(scope) {
       <button class="schip${ctFilterSold==='all'?' on':''}" onclick="ctSetFilterSold('all')" style="flex:1;padding:8px;font-size:11px">All</button>
       <button class="schip${ctFilterSold==='exclude'?' on':''}" onclick="ctSetFilterSold('exclude')" style="flex:1;padding:8px;font-size:11px">Exclude Sold</button>
       <button class="schip${ctFilterSold==='only'?' on':''}" onclick="ctSetFilterSold('only')" style="flex:1;padding:8px;font-size:11px">Sold Only</button>
-    </div>
-
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Bought On COMC</div>
-    <div style="display:flex;gap:6px;margin-bottom:20px">
-      <button class="schip${ctFilterComc==='all'?' on':''}" onclick="ctSetFilterComc('all')" style="flex:1;padding:8px;font-size:11px">All</button>
-      <button class="schip${ctFilterComc==='exclude'?' on':''}" onclick="ctSetFilterComc('exclude')" style="flex:1;padding:8px;font-size:11px">Exclude COMC</button>
-      <button class="schip${ctFilterComc==='only'?' on':''}" onclick="ctSetFilterComc('only')" style="flex:1;padding:8px;font-size:11px">COMC Only</button>
     </div>
 
     <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">In Hand / eBay</div>
@@ -594,7 +585,6 @@ function ctResetFilters() {
   ctFilterTags = [];
   ctFilterTagsAny = [];
   ctFilterPhoto = 'all';
-  ctFilterComc = 'all';
   ctFilterSports = [];
   ctFilterYears = [];
   ctFilterSets = [];
@@ -619,13 +609,6 @@ function ctSetFilterListed(val) {
 
 function ctSetFilterPhoto(val) {
   ctFilterPhoto = val;
-  ctPage = 1;
-  ctRenderFilterContent();
-  ctRenderBody();
-}
-
-function ctSetFilterComc(val) {
-  ctFilterComc = val;
   ctPage = 1;
   ctRenderFilterContent();
   ctRenderBody();
@@ -853,17 +836,9 @@ function ctMatches(c, q) {
   return groups.every(orGroup => orGroup.some(term => hay.includes(term)));
 }
 
-// COMC item IDs are 9 digits or fewer; eBay and manually added cards have longer ones.
-// Older cards marked as bought on eBay can carry a short ID, so those don't count.
-function ctIsComcPurchase(c) {
-  return /^\d{1,9}$/.test(c.itemId || '') && !/ebay/i.test(c.purchasedFrom || '');
-}
-
 function ctFilterCategoryMatch(c) {
   if (ctFilterSold === 'exclude' && c.salePrice) return false;
   if (ctFilterSold === 'only' && !c.salePrice) return false;
-  if (ctFilterComc === 'exclude' && ctIsComcPurchase(c)) return false;
-  if (ctFilterComc === 'only' && !ctIsComcPurchase(c)) return false;
 
   if (ctFilterSerial && !c.serialNo) return false;
   if (ctFilterGraded && !c.grade) return false;
