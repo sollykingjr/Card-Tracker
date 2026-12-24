@@ -1,6 +1,6 @@
 // Keyboard Maestro: "Execute a JavaScript For Automation" action (hot key F3).
 // Select the front AND back scans in Finder, with the names on the clipboard, one per line
-// (card app → Card Collection → Name List → Copy names).
+// (card app → card → Copy to Name List, then Card Collection → Copy names).
 // Files are taken in name order: first half = fronts, second half = backs, same card order.
 // Nothing is renamed unless every check passes and you press Rename.
 ObjC.import('AppKit');
