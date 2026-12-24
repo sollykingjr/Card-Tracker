@@ -17,7 +17,8 @@ function renameScans() {
   };
 
   const clip = ObjC.unwrap($.NSPasteboard.generalPasteboard.stringForType($.NSPasteboardTypeString)) || '';
-  const names = clip.split(/[\r\n]+/).map(s => s.replace(/[\/:]/g, '').trim()).filter(Boolean);
+  // A ":" on disk is what Finder displays as "/" (e.g. /175)
+  const names = clip.split(/[\r\n]+/).map(s => s.replace(/:/g, '').replace(/\//g, ':').trim()).filter(Boolean);
   const selected = Application('Finder').selection()
     .map(f => ObjC.unwrap($.NSURL.URLWithString(f.url()).path).normalize('NFC'));
   const count = selected.length; // cards in this run

@@ -489,9 +489,9 @@ try { ctNameList = JSON.parse(localStorage.getItem('ct-name-list')) || []; } cat
 function ctSaveNameList() {
   try { localStorage.setItem('ct-name-list', JSON.stringify(ctNameList)); } catch (e) {}
 }
-// Card name + Item ID (the app finds scans by the ID). "/" and ":" aren't allowed in Mac file names.
+// Card name + Item ID (the app finds scans by the ID). "/" stays; the rename script makes Finder show it.
 function ctScanFileName(c) {
-  return `${(c.fullCard || c.playerDisplay || '').replace(/[\/\\:]/g, '')} ${c.itemId}`.replace(/\s+/g, ' ').trim();
+  return `${(c.fullCard || c.playerDisplay || '').replace(/[\\:]/g, '')} ${c.itemId}`.replace(/\s+/g, ' ').trim();
 }
 function ctAddToNameList(idx, btn) {
   const c = cards[idx];
