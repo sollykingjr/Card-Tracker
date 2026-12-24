@@ -5,7 +5,7 @@
 // The first name goes to the bottom (oldest) front, working up. The backs are the same number
 // of files directly above the fronts, in the same order, and get the same names plus " Back".
 // Names used are removed from the clipboard; the rest stay for the next run.
-// Nothing is renamed unless every check passes and you press Rename.
+// Renames straight away; if any check fails, nothing is renamed and a message says why.
 ObjC.import('AppKit');
 
 function renameScans() {
@@ -69,15 +69,6 @@ function renameScans() {
   }
 
   const rest = names.slice(count);
-  me.activate();
-  try {
-    me.displayDialog(jobs.slice(0, count).map((j, i) =>
-      `${i + 1}. ${names[i]}\n     front: ${j.from}\n     back: ${jobs[count + i].from}`).join('\n'), {
-      withTitle: `Rename ${count} card(s)? ${rest.length} name(s) left after this.`,
-      buttons: ['Cancel', 'Rename'], defaultButton: 'Rename', cancelButton: 'Cancel'
-    });
-  } catch (e) { return; } // Cancel
-
   // Two passes (temporary names first) so files can safely trade names
   const fm = $.NSFileManager.defaultManager;
   const move = (a, b) => fm.moveItemAtPathToPathError(dir + a, dir + b, $());
