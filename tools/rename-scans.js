@@ -7,7 +7,7 @@
 // Nothing is renamed unless every check passes and you press Rename.
 ObjC.import('AppKit');
 
-function run() {
+function renameScans() {
   const me = Application.currentApplication();
   me.includeStandardAdditions = true;
   const stop = msg => {
@@ -66,3 +66,7 @@ function run() {
   board.clearContents;
   board.setStringForType($(rest.join('\n')), $.NSPasteboardTypeString);
 }
+
+// Called explicitly: Keyboard Maestro's Modern Syntax wraps the script in a function,
+// so a function named run() would never be called on its own.
+renameScans();
