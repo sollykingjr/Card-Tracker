@@ -480,6 +480,68 @@ function ctSetViewMode(mode) {
   ctRenderBody();
 }
 
+// ── Name list ── pick cards in scan order, then copy one file name per line for the
+// Keyboard Maestro rename (tools/rename-scans.js). Kept in localStorage until cleared.
+let ctNaming = false;
+let ctNameList = []; // item IDs, in the order tapped
+try { ctNameList = JSON.parse(localStorage.getItem('ct-name-list')) || []; } catch (e) {}
+
+function ctSaveNameList() {
+  try { localStorage.setItem('ct-name-list', JSON.stringify(ctNameList)); } catch (e) {}
+}
+// Card name + Item ID (the app finds scans by the ID). "/" and ":" aren't allowed in Mac file names.
+function ctScanFileName(c) {
+  return `${(c.fullCard || c.playerDisplay || '').replace(/[\/\\:]/g, '')} ${c.itemId}`.replace(/\s+/g, ' ').trim();
+}
+function ctToggleNaming() {
+  ctNaming = !ctNaming;
+  ctRenderBody();
+}
+function ctNameListToggle(itemId) {
+  if (!itemId) return;
+  ctNameList = ctNameList.includes(itemId) ? ctNameList.filter(id => id !== itemId) : [...ctNameList, itemId];
+  ctSaveNameList();
+  // Redraw without jumping back to the top of the list
+  const top = document.querySelector('#ct-body .ct-list-scroll')?.scrollTop || 0;
+  ctRenderBody();
+  const list = document.querySelector('#ct-body .ct-list-scroll');
+  if (list) list.scrollTop = top;
+}
+function ctClearNameList() {
+  ctNameList = [];
+  ctSaveNameList();
+  ctRenderBody();
+}
+function ctNameListCards() {
+  return ctNameList.map(id => cards.find(c => c.itemId === id)).filter(Boolean);
+}
+function ctCopyNameList(btn) {
+  const text = ctNameListCards().map(ctScanFileName).join('\n');
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => { btn.textContent = 'Copied!'; })
+    .catch(() => { btn.textContent = 'Copy failed'; });
+}
+function ctNameBadgeHTML(c) {
+  if (!ctNaming) return '';
+  const n = ctNameList.indexOf(c.itemId) + 1;
+  return `<div style="position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;border:2px solid var(--acc);background:${n ? 'var(--acc)' : 'var(--surf)'};color:#fff">${n || ''}</div>`;
+}
+function ctNameBarHTML() {
+  if (!ctNaming) return '';
+  const list = ctNameListCards();
+  const btn = 'padding:8px 14px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
+  return `
+    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:10px;padding:10px;margin:8px 0">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <div style="flex:1;min-width:120px;font-size:12px;color:var(--tx2);font-weight:600">${list.length ? `${list.length} in list` : 'Tap cards in scan order'}</div>
+        <button style="${btn};border-color:var(--acc-bdr);background:var(--acc-bg);color:var(--acc)" onclick="ctCopyNameList(this)" ${list.length ? '' : 'disabled'}>Copy names</button>
+        <button style="${btn}" onclick="ctClearNameList()">Clear</button>
+        <button style="${btn}" onclick="ctToggleNaming()">Done</button>
+      </div>
+      ${list.length ? `<ol style="margin:8px 0 0;padding-left:22px;max-height:130px;overflow-y:auto;font-size:11px;color:var(--tx)">${list.map(c => `<li>${ctScanFileName(c)}</li>`).join('')}</ol>` : ''}
+    </div>`;
+}
+
 function ctViewToggleHTML() {
   return `
     <div style="display:flex;gap:6px">
@@ -726,8 +788,9 @@ function ctListRowHTML(c) {
   // Sold cards: custom tags hidden (still saved, visible in the card modal via Show tags)
   const tags = c.salePrice ? [] : ctGetTags(c).filter(t => t !== 'Sold' && t !== 'Listed');
   return `
-    <div class="cs-row" onclick="ctOpenCard(${cards.indexOf(c)})">
-      <div class="cs-row-top">
+    <div class="cs-row" onclick="ctOpenCard(${cards.indexOf(c)})" style="position:relative">
+      ${ctNameBadgeHTML(c)}
+      <div class="cs-row-top"${ctNaming ? ' style="padding-right:32px"' : ''}>
         ${ctThumbHTML(c.itemId)}
         <div class="recent-info">
           <div style="font-size:16px;font-weight:700">${c.fullCard || '—'}</div>
@@ -760,7 +823,8 @@ function ctCardBoxHTML(c) {
   const scan = c.itemId ? ctScanCache[c.itemId] : null;
   const src = scan?.front?.thumbSm || scan?.front?.thumb;
   return `
-    <div style="cursor:pointer;border:1px solid var(--bdr);border-radius:12px;overflow:hidden;background:var(--surf)" onclick="ctOpenCard(${cards.indexOf(c)})">
+    <div style="position:relative;cursor:pointer;border:1px solid var(--bdr);border-radius:12px;overflow:hidden;background:var(--surf)" onclick="ctOpenCard(${cards.indexOf(c)})">
+      ${ctNameBadgeHTML(c)}
       ${src
         ? `<img src="${src}" style="width:100%;aspect-ratio:2.5/3.5;object-fit:cover;display:block;border-radius:6px" loading="lazy">`
         : `<div style="width:100%;aspect-ratio:2.5/3.5;background:var(--surf2);border-radius:6px"></div>`
@@ -971,6 +1035,8 @@ function ctRenderListing(idx) {
 function ctOpenCard(idx) {
   const c = cards[idx];
   if (!c) return;
+  // While building a name list, tapping a card in the collection adds or removes it
+  if (ctNaming && section === 'cardtracker') { ctNameListToggle(c.itemId); return; }
   ctOpenCardIdx = idx;
   const ctModalHtml = `
     <button class="ct-menu-btn" onclick="ctToggleMenu(event)">⋮</button>
@@ -1313,13 +1379,15 @@ function ctRenderBody() {
             <div class="ct-toolbar-row">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <div class="srow-t" style="margin-bottom:0">${allMatches.length} result${allMatches.length===1?'':'s'}${totalPages > 1 ? ` · Page ${ctPage} of ${totalPages}` : ''}</div>
-                <div style="display:flex;gap:6px">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
                   ${ctShortcutsButtonHTML()}
                   ${ctFilterButtonHTML()}
+                  <button class="schip${ctNaming ? ' on' : ''}" onclick="ctToggleNaming()">Name List${ctNameList.length ? ` (${ctNameList.length})` : ''}</button>
                   ${ctViewToggleHTML()}
                 </div>
               </div>
               ${ctShortcutsDropdownHTML()}
+              ${ctNameBarHTML()}
               ${ctPaginationHTML(ctPage, totalPages)}
             </div>
             <div class="ct-list-scroll">
