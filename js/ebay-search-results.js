@@ -269,6 +269,7 @@ async function initSearchResults() {
             <div class="sr-chip-row" id="sr-group-schedule-chips">
               <button class="sr-chip-btn on" data-val="hourly">Hourly</button>
               <button class="sr-chip-btn" data-val="nightly">Nightly</button>
+              <button class="sr-chip-btn" data-val="per_search">Per search</button>
             </div>
           </div>
           <div class="sr-form-row">
@@ -950,7 +951,7 @@ function openSearchForm(search, presetGroupId) {
       search.serial = document.getElementById('sr-serial').checked;
       search.usOnly = document.getElementById('sr-us-only').checked;
       search.listingType = getChipVal('sr-type-chips') || 'BOTH';
-      search.schedule = search.groupId ? null : (getChipVal('sr-schedule-chips') || 'hourly');
+      search.schedule = usesOwnSchedule(search.groupId) ? (getChipVal('sr-schedule-chips') || 'hourly') : null;
       search.notify = search.groupId ? null : document.getElementById('sr-notify').checked;
       search.priorityKeywords = document.getElementById('sr-keywords').value.trim().split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
       search.minPrice = document.getElementById('sr-min-price').value || '';
@@ -1000,10 +1001,17 @@ function populateGroupSelect(sectionId) {
   sel.value = [...sel.options].some(o => o.value === previous) ? previous : '';
 }
 
+// Standalone searches and searches in a "Per search" group pick their own schedule
+function usesOwnSchedule(groupId) {
+  const group = srData.groups.find(g => g.id === groupId);
+  return !group || group.schedule === 'per_search';
+}
+
 function updateScheduleNotifyVisibility(groupId) {
   const hasGroup = !!groupId;
-  document.getElementById('sr-schedule-row').style.display = hasGroup ? 'none' : '';
-  document.getElementById('sr-notify-row').style.display = hasGroup ? 'none' : '';
+  const nightly = getChipVal('sr-schedule-chips') === 'nightly';
+  document.getElementById('sr-schedule-row').style.display = usesOwnSchedule(groupId) ? '' : 'none';
+  document.getElementById('sr-notify-row').style.display = hasGroup || nightly ? 'none' : '';
   document.getElementById('sr-keywords-wrap').style.display = hasGroup ? 'none' : (document.getElementById('sr-notify').checked ? 'block' : 'none');
 }
 
@@ -1065,7 +1073,7 @@ async function saveSearch() {
     serial: document.getElementById('sr-serial').checked,
     usOnly: document.getElementById('sr-us-only').checked,
     listingType: getChipVal('sr-type-chips') || 'BOTH',
-    schedule: groupId ? null : (getChipVal('sr-schedule-chips') || 'hourly'),
+    schedule: usesOwnSchedule(groupId) ? (getChipVal('sr-schedule-chips') || 'hourly') : null,
     notify: groupId ? null : document.getElementById('sr-notify').checked,
    dailyDigest: groupId ? null : document.getElementById('sr-daily-digest').checked,
     showOnHome: document.getElementById('sr-show-on-home').checked,
@@ -1146,8 +1154,7 @@ function wireForm() {
   wireChips('sr-schedule-chips');
   document.querySelectorAll('#sr-schedule-chips .sr-chip-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const isNightly = btn.dataset.val === 'nightly';
-      document.getElementById('sr-notify-row').style.display = isNightly ? 'none' : '';
+      updateScheduleNotifyVisibility(document.getElementById('sr-group-select').value);
     });
   });
 }

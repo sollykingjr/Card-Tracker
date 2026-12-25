@@ -180,8 +180,7 @@ export async function checkPlayerSearches(env) {
   await env.CACHE.put('player_search_last_run', String(now));
 
   for (const group of groups) {
-    if (group.schedule === 'nightly') continue;
-    const groupSearches = data.searches.filter(s => s.groupId === group.id);
+    const groupSearches = data.searches.filter(s => s.groupId === group.id && !isNightly(group, s));
     if (groupSearches.length === 0) continue;
 
     const groupMapped = [];
@@ -360,6 +359,11 @@ for (const search of searches) {
   }
 }
 
+// A "per_search" group lets each search keep its own schedule; otherwise the group's applies
+function isNightly(group, search) {
+  return (group.schedule === 'per_search' ? search.schedule : group.schedule) === 'nightly';
+}
+
 // ── [13b] checkNightlySearches ────────────────────────────────────────────────
 export async function checkNightlySearches(env) {
   const saved = await env.CACHE.get('player_search_alerts');
@@ -367,7 +371,7 @@ export async function checkNightlySearches(env) {
   data.searches = await expandProspectSearches(env, [...(data.searches || []), ...(await builtInWatchSearches(env))]);   // saved searches + the built-in Prospect Watch pair
   const firstAutoMap = await loadFirstAutoMap(env, data.searches);
   await pruneProspectDigests(env, data.searches, firstAutoMap);
-  const groups = (data.groups || []).filter(g => g.schedule === 'nightly');
+  const groups = (data.groups || []).filter(g => g.schedule === 'nightly' || g.schedule === 'per_search');
   const searches = (data.searches || []).filter(s => !s.groupId && s.schedule === 'nightly');
   if (groups.length === 0 && searches.length === 0) return;
 
@@ -395,7 +399,7 @@ export async function checkNightlySearches(env) {
   const cutoff = now - (24 * 60 * 60 * 1000);
 
   for (const group of groups) {
-    const groupSearches = data.searches.filter(s => s.groupId === group.id);
+    const groupSearches = data.searches.filter(s => s.groupId === group.id && isNightly(group, s));
     if (groupSearches.length === 0) continue;
 
     const groupMapped = [];

@@ -68,9 +68,12 @@ export default {
       const h = new Date(event.scheduledTime).getUTCHours();
       if (h === 11) ctx.waitUntil(runBackupJob(env));
     }
+    // At 10:00 UTC the hourly run follows the nightly one in the same job, so both
+    // can add to a "Per search" group's list without overwriting each other
     if (event.cron === '0 10 * * *') {
       await checkNightlySearches(env);
-    } else {
+      await checkPlayerSearches(env);
+    } else if (!(event.cron === '0 * * * *' && new Date(event.scheduledTime).getUTCHours() === 10)) {
       await checkPlayerSearches(env);
     }
     if (event.cron === '0 13 * * *') {
