@@ -7,6 +7,10 @@ const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85 };
 const money = n => n == null ? 'n/a' : `$${Number(n).toFixed(2)}`;
 const clean = s => ` ${String(s).toLowerCase().replace(/pok[eé]mon/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
+// The phone reads COMC signed out, which shows higher prices than a signed-in account.
+// Checked against real listings: signed in = (signed out - $0.25) / 1.15
+const signedIn = web => Math.max(0, Math.round((web - 0.25) / 1.15 * 100) / 100);
+
 export function parseComcPage(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const at = lines.findIndex(l => /^\d{4}\b.*#\S+/.test(l));
@@ -16,14 +20,17 @@ export function parseComcPage(text) {
   const japanese = /- Japanese/i.test(line);
   const m = game && line.match(game === 'onepiece' ? /#((?:OP|ST|EB|PRB)\d{2}-\d{3}|P-\d{3})/i : /#([A-Z]{0,4}\d+)/i);
   const price = lines.slice(at + 1, at + 8).map(l => l.match(/\$([\d,]+\.\d{2})/)?.[1]).find(Boolean);
+  const web = price ? Number(price.replace(/,/g, '')) : null;
+  const auction = /current bid|place bid/i.test(text);
   return {
     line, name, japanese,
     game: game === 'pokemon' && japanese ? 'pokemonjp' : game,
     number: m ? normalizeNumber(m[1]) : '',
     shown: m ? m[1].toUpperCase() : '',
-    price: price ? Number(price.replace(/,/g, '')) : null,
+    web,
+    price: web == null || auction ? web : signedIn(web),
     graded: /\[(PSA|BGS|BVG|CGC|SGC)\b/i.test(name),
-    auction: /current bid|place bid/i.test(text),
+    auction,
   };
 }
 
@@ -56,7 +63,7 @@ export async function handleComcPrice(request, env, cors) {
   if (found.error) return reply(`${title(card)}\n${setLine(card)}\n\n${found.error}`);
   const only = found.picked || (found.versions.length === 1 ? found.versions[0] : null);
   if (only) return reply(summary(card, only));
-  const data = b64(JSON.stringify({ l: card.line, n: card.name, p: card.price, a: card.auction }));
+  const data = b64(JSON.stringify({ l: card.line, n: card.name, p: card.web, a: card.auction }));
   return reply(`${new URL(request.url).origin}/comc-check?d=${data}`);
 }
 
