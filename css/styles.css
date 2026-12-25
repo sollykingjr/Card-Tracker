@@ -1955,3 +1955,4 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .tcg-name { flex: 1; min-width: 0; max-height: 52px; overflow: hidden; line-height: 1.3; }
 .tcg-name small { display: block; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tcg-pick { padding: 8px 12px; }
+.tcg-trend { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--tx2); margin-top: 3px; }

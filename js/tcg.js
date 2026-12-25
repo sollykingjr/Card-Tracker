@@ -14,6 +14,16 @@ const tcgPost = (path, body) => fetch(`${API_BASE}${path}`, {
 const tcgEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const tcgMoney = n => n == null ? 'n/a' : `$${Number(n).toFixed(2)}`;
 
+// Change from 30 and 90 days ago to today; a dash when there was no price then
+function tcgTrend(v) {
+  const [m1, m3] = (v.was || []).map(old => {
+    if (!old || v.market == null) return '—';
+    const pct = Math.round((v.market - old) / old * 100);
+    return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
+  });
+  return `<div class="tcg-trend">1M ${m1 || '—'} · 3M ${m3 || '—'}</div>`;
+}
+
 function tcgHtml(itemId) {
   const r = tcgResults[itemId];
   if (!r) return '';
@@ -31,7 +41,7 @@ function tcgHtml(itemId) {
     }
     return `<div class="tcg-line" style="color:${color}">${text}
       <a class="tcg-link" href="${tcgEsc(picked.url)}" target="_blank" rel="noopener">View</a>
-      <button class="tcg-toggle" data-pick="">Change</button></div>`;
+      <button class="tcg-toggle" data-pick="">Change</button></div>${tcgTrend(picked)}`;
   }
   const values = r.versions.map(v => v.market).filter(v => v != null);
   const range = !values.length ? 'n/a' : values.length === 1 ? tcgMoney(values[0])
