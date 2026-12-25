@@ -122,8 +122,10 @@ export async function handleTcgMatch(request, env, cors) {
     .map(i => ({ itemId: String(i.itemId || ''), title: String(i.title || ''), card: parseTitle(i.title) }))
     .filter(i => /^\d+$/.test(i.itemId) && i.card);
   const indexes = {};
+  const history = {};
   for (const game of new Set(parsed.map(i => i.card.game))) {
     indexes[game] = await env.CACHE.get(idxKey(CATS[game]), 'json');
+    history[game] = await env.CACHE.get(`tcg:hist:${CATS[game]}`, 'json');
   }
   const results = {};
   await Promise.all(parsed.map(async ({ itemId, title, card }) => {
@@ -131,9 +133,18 @@ export async function handleTcgMatch(request, env, cors) {
     if (!index) { results[itemId] = { building: true }; return; }
     const versions = findVersions(index, card, title);
     if (!versions.length) return;
+    for (const v of versions) v.was = history[card.game]?.prices[v.id] || [null, null]; // [30, 90] days ago
     results[itemId] = { versions, picked: await env.CACHE.get(`tcgpick:${itemId}`) };
   }));
   return json({ results }, cors);
+}
+
+// GET ?cat=3|68|85 -> public price history, used by the COMC extension
+export async function handleTcgHistory(url, env, cors) {
+  const cat = Number(url.searchParams.get('cat'));
+  const data = Object.values(CATS).includes(cat) ? await env.CACHE.get(`tcg:hist:${cat}`) : null;
+  if (!data) return json({ error: 'no history' }, cors, 404);
+  return new Response(data, { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
 }
 
 // POST {itemId, versionId} saves a pick; an empty versionId clears it
