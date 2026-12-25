@@ -107,15 +107,15 @@ async function initSearchResults() {
           <div class="sr-form-title" id="sr-form-title">New Search Alert</div>
           <input class="sr-input" id="sr-label" placeholder="Label (e.g. Scott Brosius)">
           <div class="sr-form-row">
-            <div class="sr-form-label">Group</div>
-            <select class="sr-select" id="sr-group-select">
-              <option value="">Standalone</option>
-            </select>
-          </div>
-          <div class="sr-form-row">
             <div class="sr-form-label">Section</div>
             <select class="sr-select" id="sr-section-select">
               <option value="">No Section</option>
+            </select>
+          </div>
+          <div class="sr-form-row">
+            <div class="sr-form-label">Group</div>
+            <select class="sr-select" id="sr-group-select">
+              <option value="">Standalone</option>
             </select>
           </div>
           <input class="sr-input" id="sr-query" placeholder="eBay search query (e.g. scott brosius)">
@@ -897,16 +897,14 @@ function openSearchForm(search, presetGroupId) {
     });
   });
 
-// Populate group dropdown
+  // Section first; the group list only offers groups in that section
   const sel = document.getElementById('sr-group-select');
-  sel.innerHTML = '<option value="">Standalone</option>';
-  srData.groups.forEach(g => {
-    const opt = document.createElement('option');
-    opt.value = g.id;
-    opt.textContent = g.label;
-    sel.appendChild(opt);
-  });
-  populateSectionSelect('sr-section-select', search ? search.sectionId : '');
+  const sectionSel = document.getElementById('sr-section-select');
+  const currentGroup = srData.groups.find(g => g.id === (search ? search.groupId : presetGroupId));
+  // A grouped search always sits in its group's section
+  const startSection = currentGroup ? currentGroup.sectionId : (search ? search.sectionId : '');
+  populateSectionSelect('sr-section-select', startSection);
+  populateGroupSelect(sectionSel.value);
 
   if (search) {
     document.getElementById('sr-label').value = search.label || '';
@@ -924,7 +922,7 @@ function openSearchForm(search, presetGroupId) {
     document.getElementById('sr-exclude-keywords').value = search.excludeKeywords || '';
     document.getElementById('sr-daily-digest').checked = search.dailyDigest || false;
     document.getElementById('sr-show-on-home').checked = search.showOnHome || false;
-    sel.value = search.groupId || '';
+    sel.value = currentGroup ? currentGroup.id : '';
     setChip('sr-seller-mode-chips', search.sellerMode || 'exclude');
     setChip('sr-category-chips', search.categoryType || 'sports');
     setChip('sr-sport-chips', search.sport || '');
@@ -935,7 +933,7 @@ function openSearchForm(search, presetGroupId) {
     setChip('sr-include-logic', search.includeLogic || 'OR');
 
     // Show/hide schedule+notify based on group
-    updateScheduleNotifyVisibility(search.groupId);
+    updateScheduleNotifyVisibility(sel.value);
 
     document.getElementById('sr-save-btn').onclick = async () => {
       search.label = document.getElementById('sr-label').value.trim();
@@ -968,7 +966,9 @@ function openSearchForm(search, presetGroupId) {
     };
   } else {
     clearSearchForm();
-    if (presetGroupId) {
+    if (currentGroup) {
+      sectionSel.value = startSection || '';
+      populateGroupSelect(sectionSel.value);
       sel.value = presetGroupId;
       updateScheduleNotifyVisibility(presetGroupId);
     }
@@ -977,6 +977,27 @@ function openSearchForm(search, presetGroupId) {
 
   // Update visibility when group changes
   sel.onchange = () => updateScheduleNotifyVisibility(sel.value);
+  sectionSel.onchange = () => {
+    populateGroupSelect(sectionSel.value);
+    updateScheduleNotifyVisibility(sel.value);
+  };
+}
+
+// Groups in the given section ('' = groups with no section), keeping the current pick if still valid
+function populateGroupSelect(sectionId) {
+  const sel = document.getElementById('sr-group-select');
+  const previous = sel.value;
+  sel.innerHTML = '<option value="">Standalone</option>';
+  const known = new Set(srData.sections.map(sec => sec.id));
+  srData.groups
+    .filter(g => (known.has(g.sectionId) ? g.sectionId : '') === sectionId)
+    .forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = g.label;
+      sel.appendChild(opt);
+    });
+  sel.value = [...sel.options].some(o => o.value === previous) ? previous : '';
 }
 
 function updateScheduleNotifyVisibility(groupId) {
