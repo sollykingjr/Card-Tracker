@@ -19,6 +19,7 @@ import { handleEbayMyListings, handleEbayListingDetail, handleEbayListingUpdate,
 import { handleCardDb, runCardSyncJobs, runBackupJob } from './worker/card-db.js';
 import { handleProspects } from './worker/prospects.js';
 import { handleWatchSettings } from './worker/prospect-watch.js';
+import { handleTcgMatch, handleTcgPick, refreshTcgIndex } from './worker/tcg.js';
 
 
 
@@ -33,6 +34,8 @@ const PROTECTED_ROUTES = new Set([
   'POST:/mark-seen-urls',
   'POST:/watch-add',
   'POST:/watch-remove',
+  'POST:/tcg-match',
+  'POST:/tcg-pick',
   'POST:/scan-batch',
   'POST:/card-meta',
   'POST:/comc-pulled',
@@ -57,6 +60,8 @@ export default {
         if (event.cron === '*/15 * * * *') {
       // Watchlist cache stays on the 15-min cycle (its cache lasts 20 min); the rest runs every 30 min (:00 and :30)
       await refreshWatchlistCache(env);
+      // TCGplayer price index: one category per run, and a failure here must not stop the jobs below
+      ctx.waitUntil(refreshTcgIndex(env).catch(e => console.error('tcg index:', e.message)));
       if (new Date(event.scheduledTime).getUTCMinutes() % 30 === 0) {
         ctx.waitUntil(runCardSyncJobs(env));   // eBay sales + purchases into the card database
         await reconcileListingTags(env);
@@ -131,6 +136,8 @@ export default {
     if (path === '/mark-seen-urls' && request.method === 'POST') return handleMarkSeenUrls(request, env, cors);
     if (path === '/watch-add' && request.method === 'POST') return handleAddToWatch(request, env, cors);
     if (path === '/watch-remove' && request.method === 'POST') return handleRemoveFromWatch(request, env, cors);
+    if (path === '/tcg-match' && request.method === 'POST') return handleTcgMatch(request, env, cors);
+    if (path === '/tcg-pick' && request.method === 'POST') return handleTcgPick(request, env, cors);
     if (path === '/debug-raw-watchlist' && request.method === 'GET') return handleDebugRawWatchlist(request, env, cors);
     if (path === '/scan' && request.method === 'GET') return handleScan(request, env, cors);
     if (path === '/scan-batch' && request.method === 'POST') return handleScanBatch(request, env, cors);
