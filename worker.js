@@ -19,6 +19,7 @@ import { handleEbayMyListings, handleEbayListingDetail, handleEbayListingUpdate,
 import { handleCardDb, runCardSyncJobs, runBackupJob } from './worker/card-db.js';
 import { handleProspects } from './worker/prospects.js';
 import { handleWatchSettings } from './worker/prospect-watch.js';
+import { handleComcPrice } from './worker/comc-price.js';
 import { handleTcgMatch, handleTcgPick, handleTcgHistory, refreshTcgIndex } from './worker/tcg.js';
 
 
@@ -138,6 +139,7 @@ export default {
     if (path === '/watch-remove' && request.method === 'POST') return handleRemoveFromWatch(request, env, cors);
     if (path === '/tcg-match' && request.method === 'POST') return handleTcgMatch(request, env, cors);
     if (path === '/tcg-history' && request.method === 'GET') return handleTcgHistory(new URL(request.url), env, cors);
+    if (path === '/comc-price' && request.method === 'POST') return handleComcPrice(request, env, cors);
     if (path === '/tcg-pick' && request.method === 'POST') return handleTcgPick(request, env, cors);
     if (path === '/debug-raw-watchlist' && request.method === 'GET') return handleDebugRawWatchlist(request, env, cors);
     if (path === '/scan' && request.method === 'GET') return handleScan(request, env, cors);
