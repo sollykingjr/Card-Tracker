@@ -43,15 +43,21 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 
-// POST {text} -> the URL of the popup, for the Shortcut's "Show Web Page". The card travels in the URL.
+// POST {text}, from the Shortcut. A confirmed card or a single version comes back as text for a popup.
+// Only a card that still needs confirming comes back as a URL (the card travels in it).
 export async function handleComcPrice(request, env, cors) {
+  const reply = text => new Response(text, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
   const raw = (await request.text()).slice(0, 200000);
   let text = raw;
   try { text = JSON.parse(raw).text ?? raw; } catch { /* plain text body */ }
   const card = parseComcPage(text);
-  const data = card ? b64(JSON.stringify({ l: card.line, n: card.name, p: card.price, a: card.auction })) : '';
-  return new Response(`${new URL(request.url).origin}/comc-check?d=${data}`,
-    { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (!card) return reply("Couldn't find a card on that page. Share it from the card's own screen.");
+  const found = await lookup(env, card);
+  if (found.error) return reply(`${title(card)}\n${setLine(card)}\n\n${found.error}`);
+  const only = found.picked || (found.versions.length === 1 ? found.versions[0] : null);
+  if (only) return reply(summary(card, only));
+  const data = b64(JSON.stringify({ l: card.line, n: card.name, p: card.price, a: card.auction }));
+  return reply(`${new URL(request.url).origin}/comc-check?d=${data}`);
 }
 
 // Rebuild the few lines of page text the parser needs from what the URL carries
@@ -65,21 +71,10 @@ function fromUrl(url) {
 }
 
 export function row(card, v, picked) {
-  let color = '', note = '';
-  const compare = card.price && !card.auction && !card.graded && !(card.japanese && card.game === 'onepiece');
-  if (compare && v.market > 0) {
-    const pct = Math.round((card.price - v.market) / v.market * 100);
-    color = pct <= -10 ? 'good' : pct >= 10 ? 'bad' : 'even';
-    note = `COMC ${Math.abs(pct)}% ${pct <= 0 ? 'under' : 'over'}`;
-  }
-  const [m1, m3] = v.was.map(old => {
-    if (!old || v.market == null) return '—';
-    const pct = Math.round((v.market - old) / old * 100);
-    return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
-  });
+  const { color, note, trend } = compareTo(card, v);
   return `<div class="row"><img src="${esc(v.img)}" alt="">
     <div class="info"><b>${esc(v.name)}${v.type ? ' · ' + esc(v.type) : ''}</b><small>${esc(v.set)}</small>
-      <span class="price ${color}">TCG ${money(v.market)}${note ? ` · ${note}` : ''}</span><small>1M ${m1} · 3M ${m3}</small></div>
+      <span class="price ${color}">TCG ${money(v.market)}${note ? ` · ${note}` : ''}</span><small>${trend}</small></div>
     <button data-id="${picked ? '' : esc(v.id)}">${picked ? 'Change' : '✓'}</button></div>`;
 }
 
@@ -111,25 +106,59 @@ document.addEventListener('click', async e => {
 });
 </script></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 
+// Versions for a card, plus the one already confirmed. {error} when there is nothing to show.
+async function lookup(env, card) {
+  if (!card.game || !card.number) return { error: 'Prices are only available for Pokemon and One Piece cards with a number.' };
+  const index = await env.CACHE.get(`tcg:idx:${CATS[card.game]}`, 'json');
+  if (!index) return { error: 'TCG prices are still loading. Try again later.' };
+  let versions = findVersions(index, { game: card.game, number: card.number, total: '' }, card.line);
+  if (card.game !== 'onepiece') versions = narrowSets(versions, index, card.line);
+  if (!versions.length) return { error: `No TCGplayer match for #${card.shown}.` };
+  const history = await env.CACHE.get(`tcg:hist:${CATS[card.game]}`, 'json');
+  for (const v of versions) v.was = history?.prices[v.id] || [null, null];
+  const key = cardKey(card.line, card.name);
+  const saved = (await getPicks(env, [key]))[key];
+  return { versions, key, picked: versions.find(v => v.id === saved) };
+}
+
+// How COMC's price compares, and the 1 and 3 month change
+function compareTo(card, v) {
+  let color = '', note = '';
+  const compare = card.price && !card.auction && !card.graded && !(card.japanese && card.game === 'onepiece');
+  if (compare && v.market > 0) {
+    const pct = Math.round((card.price - v.market) / v.market * 100);
+    color = pct <= -10 ? 'good' : pct >= 10 ? 'bad' : 'even';
+    note = `COMC ${Math.abs(pct)}% ${pct <= 0 ? 'under' : 'over'}`;
+  }
+  const [m1, m3] = v.was.map(old => {
+    if (!old || v.market == null) return '—';
+    const pct = Math.round((v.market - old) / old * 100);
+    return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
+  });
+  return { color, note, trend: `1M ${m1} · 3M ${m3}` };
+}
+
+const title = card => `${card.name.replace(/\[[^\]]*\]/g, '').trim()} · COMC ${money(card.price)}`;
+const setLine = card => card.line.replace(/ - \[Base\]/i, '');
+
+export function summary(card, v) {
+  const { color, note, trend } = compareTo(card, v);
+  const dot = { good: '🟢 ', even: '🟡 ', bad: '🔴 ' }[color] || '';
+  const out = [title(card), setLine(card), '', `${dot}TCG ${money(v.market)}${note ? ` (${note})` : ''}`,
+    `${v.name}${v.type ? ' · ' + v.type : ''}`, v.set, trend];
+  if (card.graded) out.push('Graded card: TCGplayer prices are for raw copies.');
+  if (card.japanese && card.game === 'onepiece') out.push('No Japanese prices. This is ENGLISH.');
+  return out.join('\n');
+}
+
 // GET /comc-check?d=…
 export async function handleComcCheck(url, env) {
   const card = fromUrl(url);
   if (!card) return page("<p>Couldn't find a card on that page. Share it from the card's own screen.</p>");
-  const head = `<h1>${esc(card.name.replace(/\[[^\]]*\]/g, '').trim())} · COMC ${money(card.price)}</h1><p>${esc(card.line.replace(/ - \[Base\]/i, ''))}</p>`;
-  const say = msg => page(`${head}<p>${msg}</p>`);
-  if (!card.game || !card.number) return say('Prices are only available for Pokemon and One Piece cards with a number.');
-
-  const index = await env.CACHE.get(`tcg:idx:${CATS[card.game]}`, 'json');
-  if (!index) return say('TCG prices are still loading. Try again later.');
-  let versions = findVersions(index, { game: card.game, number: card.number, total: '' }, card.line);
-  if (card.game !== 'onepiece') versions = narrowSets(versions, index, card.line);
-  if (!versions.length) return say(`No TCGplayer match for #${esc(card.shown)}.`);
-  const history = await env.CACHE.get(`tcg:hist:${CATS[card.game]}`, 'json');
-  for (const v of versions) v.was = history?.prices[v.id] || [null, null];
-
-  const key = cardKey(card.line, card.name);
-  const saved = (await getPicks(env, [key]))[key];
-  const picked = versions.find(v => v.id === saved);
+  const head = `<h1>${esc(title(card))}</h1><p>${esc(setLine(card))}</p>`;
+  const found = await lookup(env, card);
+  if (found.error) return page(`${head}<p>${esc(found.error)}</p>`);
+  const { versions, picked, key } = found;
   let notes = card.graded ? '<p>Graded card: TCGplayer prices are for raw copies.</p>' : '';
   if (card.japanese && card.game === 'onepiece') notes += '<p>No Japanese prices. These are ENGLISH.</p>';
   if (!picked) notes += '<p>Confirm your card with ✓ and it will be remembered.</p>';
