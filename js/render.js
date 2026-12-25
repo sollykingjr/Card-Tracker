@@ -520,6 +520,7 @@ function wlRenderCards() {
       </div>
       <div class="wl-title-display" onclick="event.stopPropagation();window.open('${ebayUrl}','_blank')">${safeTitle}</div>
       ${est ? `<div class="wl-est" style="color:${est.color}">${est.text}</div>` : ''}
+      <div class="wl-tcg" data-id="${item.itemId}" data-price="${item.currentPrice || ''}" data-auction="${item.isAuction ? 1 : 0}" data-title="${`${safeTitle} ${item.savedTitle ? item.title || '' : ''}`.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></div>
       <div class="wl-btns">
         <button class="wl-btn" onclick="event.stopPropagation();openEditNameModal('${item.itemId}', ${i})">Edit Name</button>
         <button class="wl-btn" onclick="event.stopPropagation();openSearchOptionsModal('${item.itemId}', ${i})">Search Options</button>
@@ -540,5 +541,6 @@ function wlRenderCards() {
 
   wlSyncSelectionUI();
   startCountdownTick();
+  tcgDecorate();
 }
 
