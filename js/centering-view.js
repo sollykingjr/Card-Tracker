@@ -19,7 +19,7 @@ const CenteringView = (() => {
   const PINK = '#ff2bd6', GREEN = '#00d062';
   const SPEED = 0.5; // the line moves slower than the finger
 
-  function editor({ url, W, H, angle, lines, move, summary, reset, done }) {
+  function editor({ url, W, H, angle, turn, lines, move, summary, reset, done }) {
     const vertical = side => side === 'L' || side === 'R';
     const place = (side, kind) => {
       const d = lines()[side][kind].off;
@@ -56,7 +56,6 @@ const CenteringView = (() => {
     const svg = make('svg', { preserveAspectRatio: 'none' });
     svg.style.cssText = 'flex:1;width:100%;min-height:0;display:block;touch-action:none;cursor:grab;background:#000';
     const image = make('image', { href: url, width: W, height: H, preserveAspectRatio: 'none' });
-    if (angle) image.setAttribute('transform', `rotate(${-angle} ${W / 2} ${H / 2})`);
     const drawn = { outer: make('line', { stroke: PINK }), inner: make('line', { stroke: GREEN }) };
     svg.append(image, drawn.outer, drawn.inner);
 
@@ -67,20 +66,24 @@ const CenteringView = (() => {
     };
     kinds.append(kindFor.outer, kindFor.inner);
 
-    // One tap moves half a pixel; holding repeats
+    // One tap moves half a pixel or turns the photo 0.2°; holding repeats
     let timer = null;
     const stop = () => { clearTimeout(timer); clearInterval(timer); timer = null; };
     const nudge = direction => { move(side, kind, direction * 0.5); paint(); };
-    const nudger = direction => {
-      const n = button('', 'flex:1;padding:14px 0;font-size:20px');
+    const holder = (text, extra, act) => {
+      const n = button(text, extra);
       n.addEventListener('pointerdown', e => {
-        e.preventDefault(); stop(); nudge(direction);
-        timer = setTimeout(() => { timer = setInterval(() => nudge(direction), 60); }, 350);
+        e.preventDefault(); stop(); act();
+        timer = setTimeout(() => { timer = setInterval(act, 60); }, 350);
       });
       for (const type of ['pointerup', 'pointercancel', 'pointerleave']) n.addEventListener(type, stop);
-      n.addEventListener('click', e => { if (!e.detail) nudge(direction); }); // keyboard press
+      n.addEventListener('click', e => { if (!e.detail) act(); }); // keyboard press
       return n;
     };
+    const nudger = direction => holder('', 'flex:1;padding:14px 0;font-size:20px', () => nudge(direction));
+    const straighten = el('div', 'display:flex;align-items:center;gap:8px;padding:10px 12px 0');
+    const turner = (text, degrees) => holder(text, 'flex:1;padding:9px 0', () => { turn(degrees); paint(); });
+    straighten.append(el('div', 'font-weight:600', 'Straighten'), turner('⟲ Left', 0.2), turner('⟳ Right', -0.2));
     const less = nudger(-1), more = nudger(1);
     const next = button('Next', 'flex:1;padding:14px 0', () => {
       const i = SIDES.indexOf(side);
@@ -88,10 +91,11 @@ const CenteringView = (() => {
     });
     const foot = el('div', 'display:flex;gap:8px;padding:8px 12px 12px');
     foot.append(less, more, next);
-    column.append(head, tabs, svg, kinds, foot);
+    column.append(head, tabs, svg, straighten, kinds, foot);
 
     function paint() {
       if (!view) return;
+      image.setAttribute('transform', `rotate(${-angle()} ${W / 2} ${H / 2})`);
       for (const k of ['outer', 'inner']) {
         const p = place(side, k), l = drawn[k];
         const [x1, y1, x2, y2] = vertical(side) ? [p, -H, p, 2 * H] : [-W, p, 2 * W, p];
@@ -188,7 +192,7 @@ const CenteringView = (() => {
     const bar = el('div', 'display:flex;gap:8px;margin:8px 0');
     const box = el('div', 'position:relative;margin:0 auto;overflow:hidden');
     const img = el('img', 'width:100%;height:auto;display:block;max-width:none'); img.src = url;
-    if (result.angle) img.style.transform = `rotate(${-result.angle}deg)`;
+    let angle = result.angle || 0;
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -219,6 +223,7 @@ const CenteringView = (() => {
     };
 
     function draw() {
+      img.style.transform = angle ? `rotate(${-angle}deg)` : '';
       for (const { side, kind, line } of nodes) {
         const l = lines[side], vert = vertical(side), far = side === 'R' || side === 'B';
         const ends = [0.08, 0.92].map(f => {
@@ -264,9 +269,11 @@ const CenteringView = (() => {
       if (Math.min(L, R, T, B) <= 0) return 'Keep the green line\ninside the pink one';
       return `Left/right ${pair(L, R).join('/')}\nTop/bottom ${pair(T, B).join('/')}`;
     };
-    const reset = button('Reset', () => { lines = start(); moved = false; touched.clear(); draw(); });
+    const reset = button('Reset', () => { lines = start(); angle = result.angle || 0; moved = false; touched.clear(); draw(); });
     const adjust = button(result.ok ? 'Adjust' : 'Set lines myself', () => editor({
-      url, W, H, angle: result.angle, lines: () => lines, move, summary,
+      url, W, H, lines: () => lines, move, summary,
+      angle: () => angle,
+      turn: degrees => { angle = Math.max(-8, Math.min(8, Math.round((angle + degrees) * 100) / 100)); moved = true; draw(); },
       reset: () => reset.onclick(), done: draw,
     }));
     bar.append(adjust, reset);
@@ -276,7 +283,7 @@ const CenteringView = (() => {
       if (!moved && !result.ok) return null;
       if (!ready() || Math.min(...widths()) <= 0) return null;
       const [L, R, T, B] = widths();
-      return { lr: pair(L, R), tb: pair(T, B), lines, angle: result.angle || 0, w: W, h: H };
+      return { lr: pair(L, R), tb: pair(T, B), lines, angle, w: W, h: H };
     };
     draw();
     return wrap;
