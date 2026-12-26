@@ -36,9 +36,31 @@ async function lookUp(id) {
   catch { return {}; }
 }
 
+// The saved result, large at the top: front and back side by side
+function savedPanel(box, data, when) {
+  box.style.cssText = 'border:2px solid #bbb;border-radius:14px;padding:14px 8px 18px;margin-bottom:22px;text-align:center';
+  const column = s => {
+    const d = data[s];
+    const [L, R] = ['L', 'R'].map(k => d.lines[k].inner.off - d.lines[k].outer.off);
+    const step = Math.round(100 / (L + R));
+    const col = el('div', 'flex:1');
+    col.append(el('div', 'font-size:22px;font-weight:700', s === 'front' ? 'Front' : 'Back'));
+    for (const [label, [a, b]] of [['Left/right', d.lr.map(Number)], ['Top/bottom', d.tb.map(Number)]]) {
+      const worst = Math.max(a, b);
+      const color = worst > 55 + step ? '#c62828' : worst >= 55 - step + 1 ? '#a15c00' : '#2e7d32';
+      col.append(el('div', 'font-size:14px;color:#666;margin-top:12px', label),
+        el('div', `font-size:40px;font-weight:800;line-height:1.1;color:${color}`, `${a}/${b}`));
+    }
+    return col;
+  };
+  const columns = el('div', 'display:flex;gap:8px;margin-top:8px');
+  columns.append(...['front', 'back'].filter(s => data[s]).map(column));
+  box.replaceChildren(el('div', 'font-size:15px;color:#666', `Saved ${when.toLocaleDateString()}`), columns);
+}
+
 async function start(id, sides, main) {
   const saved = lookUp(id);
-  const top = el('div', 'color:#2e7d32;font-weight:600;margin-bottom:12px');
+  const top = el('div', '');
   main.append(top);
   const views = {};
   const confirm = el('button', 'width:100%;padding:13px 0;border:1px solid #bbb;border-radius:8px;background:#f4f4f4;color:#111;font:600 16px -apple-system,sans-serif', 'Confirm and save');
@@ -54,11 +76,7 @@ async function start(id, sides, main) {
     side(id, s, s === 'front' ? 'Front' : 'Back', main, saved, () => queueMicrotask(refresh)).then(v => { views[s] = v; }));
 
   const before = await saved;
-  if (before.data) {
-    const when = new Date(before.savedAt.replace(' ', 'T') + 'Z').toLocaleDateString();
-    top.append(el('div', '', `Saved ${when}`), ...['front', 'back'].filter(s => before.data[s]).map(s =>
-      el('div', 'font-weight:500', `${s === 'front' ? 'Front' : 'Back'}  L/R ${before.data[s].lr.map(Number).join('/')}  ·  T/B ${before.data[s].tb.map(Number).join('/')}`)));
-  }
+  if (before.data) savedPanel(top, before.data, new Date(before.savedAt.replace(' ', 'T') + 'Z'));
   if (!before.canSave) return;
 
   main.append(confirm, status);
@@ -75,6 +93,7 @@ async function start(id, sides, main) {
       const res = await fetch(`${API}/centering-saved`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, data }) });
       if (!res.ok) throw new Error(res.status === 404 ? 'This photo has expired. Run the shortcut again.' : "Couldn't save. Try again.");
       before.data = data;
+      savedPanel(top, data, new Date());
       confirm.textContent = 'Saved ✓'; status.textContent = '';
     } catch (e) {
       confirm.disabled = false; status.textContent = e.message;
