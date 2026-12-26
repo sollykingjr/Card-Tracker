@@ -27,7 +27,7 @@ const CenteringView = (() => {
     };
     let side = 'L', kind = 'inner', view = null, wide = false;
 
-    const root = el('div', 'position:fixed;inset:0;z-index:1000;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:15px -apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)');
+    const root = el('div', 'position:fixed;inset:0;z-index:2147483647;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:15px -apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)');
     const column = el('div', 'display:flex;flex-direction:column;width:100%;max-width:700px;height:100%;min-height:0');
     root.append(column);
     const css = 'border:2px solid #444;border-radius:10px;background:#222;color:#fff;cursor:pointer;font:600 15px -apple-system,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;';
@@ -177,7 +177,7 @@ const CenteringView = (() => {
     document.addEventListener('keydown', keys, true);
     window.addEventListener('resize', resize);
     document.body.style.overflow = 'hidden';
-    document.body.append(root);
+    document.documentElement.append(root);
     show('L');
   }
 
