@@ -86,18 +86,19 @@ export function collxName(text) {
 }
 
 const ebaySearch = name => `ebay://launch?nav=item.query&keywords=${encodeURIComponent(name)}`;
-const cardLadderSearch = name => `https://app.cardladder.com/sales-history?direction=desc&q=${encodeURIComponent(name)}`;
-// COMC finds nothing when the search has a print run or a grade, and # ? / % & , break its address
-const comcSearch = name => `https://www.comc.com/Cards,sr,=${name.replace(/(^|\s)\/\d+(?=\s|$)/g, ' ')
+// Print run, grade and symbols left out: COMC finds nothing with a print run or a grade, and # ? / % & , break its address
+const plainWords = name => name.replace(/(^|\s)\/\d+(?=\s|$)/g, ' ')
   .replace(/\b(PSA|BGS|BVG|CGC|SGC)\s+(\d+(\.5)?|Authentic)\b/gi, ' ')
-  .replace(/[#?/%&,]/g, ' ').trim().split(/\s+/).map(encodeURIComponent).join('+')},i100`;
+  .replace(/[#?/%&,]/g, ' ').trim().split(/\s+/).map(encodeURIComponent);
+const comcSearch = name => `https://www.comc.com/Cards,sr,=${plainWords(name).join('+')},i100`;
+const collxSearch = name => `collx://search?q=${plainWords(name).join('%20')}`;   // opens the search in the CollX app
 
-// What the Shortcut shows for this card: options is the list of buttons, and each search button's label
-// is also a key holding the address to open. button and url serve copies made before the list existed.
-export function searchMenu(source, name, hasTcgPrice) {
-  const searches = { 'Card Ladder': cardLadderSearch(name) };
-  if (source !== 'ebay') searches.eBay = ebaySearch(name);
-  if (source !== 'comc') searches.COMC = comcSearch(name);
-  const button = source === 'ebay' ? 'COMC' : 'eBay';
-  return { ...searches, options: [...Object.keys(searches), ...(hasTcgPrice ? ['TCG Price'] : []), 'Edit Name'], button, url: searches[button] };
+// The Shortcut's second and third buttons: the two sites the card did not come from. Card Ladder is always the first.
+export function searchMenu(source, name) {
+  const [a, b] = [
+    { site: 'ebay', button: 'eBay', url: ebaySearch(name) },
+    { site: 'comc', button: 'COMC', url: comcSearch(name) },
+    { site: 'collx', button: 'CollX', url: collxSearch(name) },
+  ].filter(s => s.site !== source);
+  return { button: a.button, url: a.url, button3: b.button, url3: b.url };
 }
