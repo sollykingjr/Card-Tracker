@@ -1966,3 +1966,5 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .tcg-group { margin: 10px 0 16px; }
 .tcg-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .tcg-pick:disabled { opacity: .35; }
+.tcg-open { background: none; border: 0; padding: 0; font: inherit; color: var(--acc); text-align: left; cursor: pointer; }
+.tcg-back { margin: 0 0 8px; }

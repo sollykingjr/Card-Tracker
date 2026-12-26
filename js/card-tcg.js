@@ -47,12 +47,24 @@ function cardTcgReview() {
   const todo = cardTcg?.todo || [];
   document.getElementById('mcontent').innerHTML = `<div class="mname">Match your cards</div>` + (todo.length
     ? todo.map(t => `<div class="tcg-group">
-        <div class="tcg-title">${tcgEsc(t.title)}${t.itemIds.length > 1 ? ` <b>×${t.itemIds.length}</b>` : ''}</div>
+        <div class="tcg-title"><button class="tcg-open" data-open-card="${tcgEsc(t.itemIds[0])}">${tcgEsc(t.title)}</button>${t.itemIds.length > 1 ? ` <b>×${t.itemIds.length}</b>` : ''}</div>
         ${cardTcgRows(t.versions, t.itemIds[0])}
         <button class="tcg-toggle" data-card="${tcgEsc(t.itemIds[0])}" data-pick="none">None of these</button>
       </div>`).join('')
     : '<div class="tcg-line">All matched.</div>');
   document.getElementById('mwrap').classList.add('on');
+}
+
+// From the connect screen into a card's modal and back to the same spot
+let cardTcgScroll = 0;
+function cardTcgOpenCard(itemId) {
+  const idx = cards.findIndex(c => c.itemId === itemId);
+  if (idx < 0) return;
+  const modal = document.querySelector('#mwrap .modal');
+  cardTcgScroll = modal.scrollTop;
+  ctOpenCard(idx);
+  document.getElementById('mcontent').insertAdjacentHTML('afterbegin', '<button class="tcg-toggle tcg-back" data-back>‹ Match your cards</button>');
+  modal.scrollTop = 0;
 }
 
 // Block in the card modal
@@ -78,7 +90,7 @@ function cardTcgModal(idx) {
         <button class="tcg-toggle" data-change="${idx}">${v.how === 'auto' ? 'Auto · Change' : 'Change'}</button>
       </div>`;
     } else if (todo) {
-      html = `<div class="tcg-group"><div class="tcg-title">Which card is this?</div>${cardTcgRows(todo.versions, c.itemId)}
+      html = `<div class="tcg-group"><div class="tcg-title">Which card is this?</div><div class="tcg-list">${cardTcgRows(todo.versions, c.itemId)}</div>
         <button class="tcg-toggle" data-card="${tcgEsc(c.itemId)}" data-pick="none">None of these</button></div>`;
     } else if (cardTcg) {
       html = `<div class="tcg-line">No TCG price match <button class="tcg-toggle" data-change="${idx}">Choose</button></div>`;
@@ -104,6 +116,13 @@ document.addEventListener('click', async e => {
       change.disabled = false;
       alert('Could not load the choices. Try again.');
     }
+    return;
+  }
+  const open = e.target.closest('button[data-open-card]');
+  if (open) return cardTcgOpenCard(open.dataset.openCard);
+  if (e.target.closest('button[data-back]')) {
+    cardTcgReview();
+    document.querySelector('#mwrap .modal').scrollTop = cardTcgScroll;
     return;
   }
   const btn = e.target.closest('button[data-card]');
