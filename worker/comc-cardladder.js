@@ -3,6 +3,8 @@ import { parseComcPage } from './comc-price.js';
 
 // "2023 Set - Insert - [Base] #CPA-XX /150" + "Player [PSA 10 GEM MT]" → "2023 Set Insert CPA-XX /150 Player PSA 10"
 export function cardLadderQuery({ line, name }) {
+  // An all-versions page has the player in the title line; the line after it is page filler
+  if (/#\S+\s+-\s+\S/.test(line)) name = '';
   const grade = name.match(/\[(PSA|BGS|BVG|CGC|SGC)\s+(\d+(?:\.5)?|Authentic)\b/i);
   return [line, name, grade ? `${grade[1].toUpperCase()} ${grade[2]}` : '']
     .join(' ')
