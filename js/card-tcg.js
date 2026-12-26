@@ -67,6 +67,17 @@ function cardTcgOpenCard(itemId) {
   modal.scrollTop = 0;
 }
 
+// The TCGplayer button under Search Options: the matched card with its price, else a TCGplayer search
+function cardTcgSearchButton(c, v) {
+  const btn = document.getElementById('ct-tcgbtn');
+  if (!btn) return;
+  const words = [c.playerDisplay || c.fullCard, c.cardNo].filter(Boolean).join(' ');
+  const url = v?.url || `https://www.tcgplayer.com/search/all/product?q=${encodeURIComponent(words)}`;
+  btn.textContent = v?.market != null ? `TCG ${tcgMoney(v.market)}` : 'TCGplayer';
+  btn.onclick = () => window.open(url, '_blank', 'noopener');
+  btn.style.display = '';
+}
+
 // Block in the card modal
 function cardTcgModal(idx) {
   const c = cards[idx];
@@ -96,6 +107,7 @@ function cardTcgModal(idx) {
       html = `<div class="tcg-line">No TCG price match <button class="tcg-toggle" data-change="${idx}">Choose</button></div>`;
     }
     box.innerHTML = html;
+    cardTcgSearchButton(c, v);
   };
   paint();
   cardTcgLoad().then(paint);
