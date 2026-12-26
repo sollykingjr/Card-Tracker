@@ -1,5 +1,6 @@
 // ── Card search for the iPhone Shortcut: COMC item page text in, a cleaned card name out ──
 import { parseComcPage } from './comc-price.js';
+import { linkSource, ebayItemId, ebayTitle, cleanTitle, collxName, otherSearch } from './card-links.js';
 
 // "2023 Set - Insert - [Base] #CPA-XX /150" + "Player [PSA 10 GEM MT]" → "2023 Set Insert #CPA-XX /150 Player PSA 10"
 export function cardLadderQuery({ line, name }) {
@@ -35,38 +36,56 @@ const MAX_ROWS = 5000;
 const TABLE = 'CREATE TABLE IF NOT EXISTS comc_search_names (auto_name TEXT PRIMARY KEY, name TEXT NOT NULL, updated_at TEXT NOT NULL)';
 const nameKey = auto => auto.toLowerCase().slice(0, 300);
 
-async function savedName(env, auto) {
+async function savedName(env, auto, key = nameKey(auto)) {
   try {
-    return (await env.DB.prepare('SELECT name FROM comc_search_names WHERE auto_name = ?').bind(nameKey(auto)).first())?.name || auto;
+    return (await env.DB.prepare('SELECT name FROM comc_search_names WHERE auto_name = ?').bind(key).first())?.name || auto;
   } catch { return auto; }   // no table yet, or the database is down: the automatic name still works
 }
 
 // Writes only when the name changed. Going back to the automatic name forgets the saved one.
-async function saveName(env, auto, typed) {
+async function saveName(env, auto, typed, key = nameKey(auto)) {
   const name = typed.replace(/\s+/g, ' ').trim().slice(0, 300);
-  if (!name || name === await savedName(env, auto)) return;
+  if (!name || name === await savedName(env, auto, key)) return;
   await env.DB.prepare(TABLE).run();
   if (name === auto) {
-    await env.DB.prepare('DELETE FROM comc_search_names WHERE auto_name = ?').bind(nameKey(auto)).run();
+    await env.DB.prepare('DELETE FROM comc_search_names WHERE auto_name = ?').bind(key).run();
     return;
   }
   await env.DB.prepare(`INSERT INTO comc_search_names (auto_name, name, updated_at)
     SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM comc_search_names) < ${MAX_ROWS} OR EXISTS (SELECT 1 FROM comc_search_names WHERE auto_name = ?1)
     ON CONFLICT(auto_name) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`)
-    .bind(nameKey(auto), name, new Date().toISOString()).run();
+    .bind(key, name, new Date().toISOString()).run();
 }
 
-// POST {text} → the name to search (a saved one wins). POST {text, save} → remembers the edited name for that card.
-// Empty reply when no card is found, so the Shortcut's text box starts blank.
+// The automatic name, and what an edit is saved under. eBay titles vary by seller, so those are saved per listing.
+async function identify(env, source, link, text) {
+  if (source === 'ebay') {
+    const id = await ebayItemId(link).catch(() => '');
+    if (!id) return { auto: '', key: '' };
+    const auto = await ebayTitle(env, id).then(cleanTitle).catch(e => { console.error('ebay title:', e.message); return ''; });
+    return { auto, key: `ebay:${id}` };
+  }
+  if (source === 'collx') { const auto = collxName(text); return { auto, key: nameKey(auto) }; }
+  const card = parseComcPage(text);
+  const auto = card ? withPrintRun(cardLadderQuery(card), text) : '';
+  return { auto, key: nameKey(auto) };
+}
+
+// POST {text, link} → {name, button, url}: the name to search (a saved one wins) and the menu's second button.
+// Add save to remember an edited name. Without link it answers with just the name, as older copies of the Shortcut expect.
 export async function handleComcCardLadder(request, env, cors) {
   const reply = text => new Response(text, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
-  const raw = (await request.text()).slice(0, 200000);
-  let text = raw, save;
-  try { const body = JSON.parse(raw); text = body.text ?? raw; save = body.save; } catch { /* plain text body */ }
-  const card = parseComcPage(text);
-  if (!card) return reply('');
-  const auto = withPrintRun(cardLadderQuery(card), text);
-  if (typeof save !== 'string') return reply(await savedName(env, auto));
-  try { await saveName(env, auto, save); } catch (e) { console.error('search name:', e.message); return reply('Not saved'); }
-  return reply('Saved');
+  const raw = (await request.text()).slice(0, 1000000);
+  let text = raw, save, link;
+  try { const body = JSON.parse(raw); text = String(body.text ?? (body.link ? '' : raw)); save = body.save; link = body.link; } catch { /* plain text body */ }
+  const source = linkSource(link);
+  const { auto, key } = await identify(env, source, link, text);
+  if (typeof save === 'string') {
+    if (!key) return reply('');
+    try { await saveName(env, auto, save, key); } catch (e) { console.error('search name:', e.message); return reply('Not saved'); }
+    return reply('Saved');
+  }
+  const name = key ? await savedName(env, auto, key) : '';
+  if (!link) return reply(name);
+  return new Response(JSON.stringify({ name, ...otherSearch(source, name) }), { headers: { ...cors, 'Content-Type': 'application/json' } });
 }
