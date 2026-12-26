@@ -1,6 +1,12 @@
 // ── Centering check from the iPhone Shortcut ──
 // The phone downloads the card photos and uploads them here. They are held for an hour, and the
 // page on GitHub Pages (centering.html) reads them back and does the measuring on the phone.
+import { cleanSides } from './card-centering.js';
+
+// Confirmed results for COMC photos, kept by the photo's ID and apart from the card collection
+const TABLE = 'CREATE TABLE IF NOT EXISTS comc_centering (comc_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL)';
+const comcId = text => text.match(/[?&;]id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1].toLowerCase();
+
 const PAGE = 'https://sollykingjr.github.io/Card-Tracker/centering.html';
 const KEEP_SECONDS = 3600;
 const MAX_BYTES = 1500000;
@@ -13,17 +19,18 @@ const imageType = b => {
     : at(0, 'RIFF') && at(8, 'WEBP') ? 'image/webp' : null;
 };
 
-// POST multipart form with `front` and optionally `back`. Replies with the page address as text.
+// POST multipart form with `front`, optionally `back`, and optionally `url` (the COMC photo address). Replies with the page address as text.
 export async function handleCenteringUpload(request, env, cors) {
   const reply = (text, status = 200) => new Response(text, { status, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
   if (Number(request.headers.get('Content-Length')) > MAX_BYTES * 2 + 10000) return reply('Photos are too large.', 413);
   let form;
   try { form = await request.formData(); } catch { return reply('No photos received.', 400); }
   const images = {}, got = [];
+  let comc;
   for (const [key, file] of form) {
     // The name is typed by hand in the Shortcut, so allow capitals and stray spaces
     const side = key.trim().toLowerCase();
-    if (typeof file === 'string') { got.push(`"${key}" as text (${file.slice(0, 40) || 'empty'})`); continue; }
+    if (typeof file === 'string') { comc ||= comcId(file); got.push(`"${key}" as text (${file.slice(0, 40) || 'empty'})`); continue; }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = imageType(bytes);
     got.push(`"${key}" file, ${file.type || 'no type'}, ${bytes.length} bytes`);
@@ -33,6 +40,7 @@ export async function handleCenteringUpload(request, env, cors) {
   const id = crypto.randomUUID();
   await Promise.all(Object.entries(images).map(([side, bytes]) =>
     env.CACHE.put(`centering:${id}:${side}`, bytes, { expirationTtl: KEEP_SECONDS })));
+  if (comc) await env.CACHE.put(`centering:${id}:comc`, comc, { expirationTtl: KEEP_SECONDS });
   return reply(`${PAGE}?id=${id}&sides=${Object.keys(images).join(',')}`);
 }
 
@@ -44,4 +52,28 @@ export async function handleCenteringImage(url, env, cors) {
   const data = await env.CACHE.get(`centering:${id}:${side}`, 'arrayBuffer');
   if (!data) return missing();
   return new Response(data, { headers: { ...cors, 'Content-Type': imageType(new Uint8Array(data)), 'Cache-Control': 'private, max-age=3600' } });
+}
+
+// GET /centering-saved?id=… → what was confirmed for this upload's photo before
+// POST /centering-saved {id, data} → saves it. Only works for an upload from the last hour.
+export async function handleCenteringSaved(request, url, env, cors) {
+  const reply = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  let body = {};
+  if (request.method === 'POST') {
+    if (Number(request.headers.get('Content-Length')) > 10000) return reply({ error: 'too large' }, 413);
+    try { body = await request.json(); } catch { return reply({ error: 'bad request' }, 400); }
+  }
+  const id = String((request.method === 'POST' ? body?.id : url.searchParams.get('id')) || '');
+  const comc = /^[0-9a-f-]{36}$/.test(id) ? await env.CACHE.get(`centering:${id}:comc`) : null;
+  if (!comc) return request.method === 'POST' ? reply({ error: 'expired' }, 404) : reply({ canSave: false });
+  await env.DB.prepare(TABLE).run();
+  if (request.method === 'POST') {
+    const data = cleanSides(body.data);
+    if (!data) return reply({ error: 'bad request' }, 400);
+    await env.DB.prepare(`INSERT INTO comc_centering (comc_id, data, updated_at) VALUES (?, ?, datetime('now'))
+      ON CONFLICT(comc_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(comc, JSON.stringify(data)).run();
+    return reply({ ok: true });
+  }
+  const row = await env.DB.prepare('SELECT data, updated_at FROM comc_centering WHERE comc_id = ?').bind(comc).first();
+  return reply({ canSave: true, data: row ? JSON.parse(row.data) : null, savedAt: row?.updated_at || null });
 }

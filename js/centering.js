@@ -3,7 +3,7 @@ const API = 'https://card-app.maxcsolomon.workers.dev';
 
 const { el, picture, measure } = CenteringView;
 
-async function side(id, name, title, holder) {
+async function side(id, name, title, holder, saved, onChange) {
   const section = el('section', 'margin-bottom:24px');
   const status = el('div', 'color:#666', 'Measuring…');
   section.append(el('h2', 'font-size:17px;margin:0 0 6px', title), status);
@@ -12,22 +12,81 @@ async function side(id, name, title, holder) {
     const res = await fetch(`${API}/centering-img?id=${encodeURIComponent(id)}&side=${name}`);
     if (!res.ok) throw new Error('This photo has expired. Run the shortcut again.');
     const shot = await measure(res);
-    const { result, width, height } = shot;
+    const { width, height } = shot;
+    // Lines confirmed earlier only fit a photo of the same size
+    const old = (await saved).data?.[name];
+    const same = old && old.w === width && old.h === height;
+    if (same) shot.result = { ok: true, lines: old.lines, angle: old.angle };
+    const { result } = shot;
     const notes = [];
     if (!result.ok) notes.push(el('div', 'font-weight:600', `Can't read this one. ${result.reason}.`));
     else if (result.partial) notes.push(el('div', 'color:#666;font-size:13px', 'Read from parts of the border only. Check the lines.'));
     if (Math.min(width, height) < 350 || result.lowRes) notes.push(el('div', 'color:#a15c00;font-size:13px', 'Small photo, so treat this as rough.'));
-    status.replaceWith(...notes, picture(shot));
+    const view = picture({ ...shot, onChange });
+    status.replaceWith(...notes, view);
+    return view;
   } catch (e) {
     status.textContent = e.message;
   }
 }
 
+// What was confirmed for this photo before, and whether it can be saved at all
+async function lookUp(id) {
+  try { return await (await fetch(`${API}/centering-saved?id=${encodeURIComponent(id)}`)).json(); }
+  catch { return {}; }
+}
+
+async function start(id, sides, main) {
+  const saved = lookUp(id);
+  const top = el('div', 'color:#2e7d32;font-weight:600;margin-bottom:12px');
+  main.append(top);
+  const views = {};
+  const confirm = el('button', 'width:100%;padding:13px 0;border:1px solid #bbb;border-radius:8px;background:#f4f4f4;color:#111;font:600 16px -apple-system,sans-serif', 'Confirm and save');
+  const status = el('div', 'color:#666;font-size:13px;margin:8px 0 20px');
+  let loading = true;
+  const refresh = () => {
+    confirm.disabled = loading || !Object.values(views).some(v => v?.value());
+    confirm.textContent = 'Confirm and save';
+    status.textContent = '';
+  };
+
+  const jobs = ['front', 'back'].filter(s => sides.includes(s)).map(s =>
+    side(id, s, s === 'front' ? 'Front' : 'Back', main, saved, () => queueMicrotask(refresh)).then(v => { views[s] = v; }));
+
+  const before = await saved;
+  if (before.data) {
+    const when = new Date(before.savedAt.replace(' ', 'T') + 'Z').toLocaleDateString();
+    top.append(el('div', '', `Saved ${when}`), ...['front', 'back'].filter(s => before.data[s]).map(s =>
+      el('div', 'font-weight:500', `${s === 'front' ? 'Front' : 'Back'}  L/R ${before.data[s].lr.map(Number).join('/')}  ·  T/B ${before.data[s].tb.map(Number).join('/')}`)));
+  }
+  if (!before.canSave) return;
+
+  main.append(confirm, status);
+  refresh();
+  confirm.onclick = async () => {
+    // A side that was not set this time keeps what was saved before
+    const data = {};
+    for (const s of ['front', 'back']) {
+      const value = views[s]?.value() || before.data?.[s];
+      if (value) data[s] = value;
+    }
+    confirm.disabled = true; status.textContent = 'Saving…';
+    try {
+      const res = await fetch(`${API}/centering-saved`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, data }) });
+      if (!res.ok) throw new Error(res.status === 404 ? 'This photo has expired. Run the shortcut again.' : "Couldn't save. Try again.");
+      before.data = data;
+      confirm.textContent = 'Saved ✓'; status.textContent = '';
+    } catch (e) {
+      confirm.disabled = false; status.textContent = e.message;
+    }
+  };
+  await Promise.all(jobs);
+  loading = false;
+  refresh();
+}
+
 const params = new URLSearchParams(location.search);
 const main = document.querySelector('main');
-const sides = (params.get('sides') || 'front').split(',');
-if (!params.get('id')) main.textContent = 'Open this page from the Centering shortcut.';
-else {
-  side(params.get('id'), 'front', 'Front', main);
-  if (sides.includes('back')) side(params.get('id'), 'back', 'Back', main);
-}
+const id = params.get('id');
+if (!id) main.textContent = 'Open this page from the Centering shortcut.';
+else start(id, (params.get('sides') || 'front').split(','), main);

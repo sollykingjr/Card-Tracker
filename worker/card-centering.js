@@ -24,14 +24,20 @@ export async function getCentering(env, itemId) {
   return { data: row ? JSON.parse(row.data) : null };
 }
 
-export async function saveCentering(env, itemId, input) {
+// The sides that were sent, cleaned; null if there are none or one is not usable
+export function cleanSides(input) {
   const data = {};
   for (const side of ['front', 'back']) {
     if (!input?.[side]) continue;
     data[side] = cleanSide(input[side]);
-    if (!data[side]) return { error: 'bad request' };
+    if (!data[side]) return null;
   }
-  if (!Object.keys(data).length) return { error: 'bad request' };
+  return Object.keys(data).length ? data : null;
+}
+
+export async function saveCentering(env, itemId, input) {
+  const data = cleanSides(input);
+  if (!data) return { error: 'bad request' };
   if (!await env.DB.prepare('SELECT 1 FROM cards WHERE item_id = ?').bind(itemId).first()) return { error: 'card not found' };
   await env.DB.prepare(TABLE).run();
   await env.DB.prepare(`INSERT INTO card_centering (item_id, data, updated_at) VALUES (?, ?, datetime('now'))
