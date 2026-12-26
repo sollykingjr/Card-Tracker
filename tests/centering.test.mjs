@@ -23,3 +23,10 @@ test('rejects non-images and bad ids', async () => {
   assert.equal((await upload({ front: new Blob(['<html>']) })).status, 400);
   assert.equal((await handleCenteringImage(new URL('https://x/centering-img?id=../x&side=front'), env, {})).status, 404);
 });
+
+test('field names are forgiving and a bad upload says what arrived', async () => {
+  assert.match(await (await upload({ 'Front ': jpg() })).text(), /sides=front$/);
+  const form = new FormData(); form.append('front', 'https://img.comc.com/x.jpg');
+  const res = await handleCenteringUpload(new Request('https://x/centering', { method: 'POST', body: form }), env, {});
+  assert.match(await res.text(), /"front" as text/);
+});

@@ -5,8 +5,13 @@ const PAGE = 'https://sollykingjr.github.io/Card-Tracker/centering.html';
 const KEEP_SECONDS = 3600;
 const MAX_BYTES = 1500000;
 
-const imageType = b => b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg'
-  : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : null;
+const imageType = b => {
+  const at = (i, text) => [...text].every((c, k) => b[i + k] === c.charCodeAt(0));
+  return b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg'
+    : b[0] === 0x89 && at(1, 'PNG') ? 'image/png'
+    : at(0, 'GIF8') ? 'image/gif'
+    : at(0, 'RIFF') && at(8, 'WEBP') ? 'image/webp' : null;
+};
 
 // POST multipart form with `front` and optionally `back`. Replies with the page address as text.
 export async function handleCenteringUpload(request, env, cors) {
@@ -14,14 +19,17 @@ export async function handleCenteringUpload(request, env, cors) {
   if (Number(request.headers.get('Content-Length')) > MAX_BYTES * 2 + 10000) return reply('Photos are too large.', 413);
   let form;
   try { form = await request.formData(); } catch { return reply('No photos received.', 400); }
-  const images = {};
-  for (const side of ['front', 'back']) {
-    const file = form.get(side);
-    if (!file || typeof file === 'string') continue;
+  const images = {}, got = [];
+  for (const [key, file] of form) {
+    // The name is typed by hand in the Shortcut, so allow capitals and stray spaces
+    const side = key.trim().toLowerCase();
+    if (typeof file === 'string') { got.push(`"${key}" as text (${file.slice(0, 40) || 'empty'})`); continue; }
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes.length <= MAX_BYTES && imageType(bytes)) images[side] = bytes;
+    const type = imageType(bytes);
+    got.push(`"${key}" file, ${file.type || 'no type'}, ${bytes.length} bytes`);
+    if (['front', 'back'].includes(side) && bytes.length <= MAX_BYTES && type) images[side] = bytes;
   }
-  if (!images.front) return reply('No front photo received.', 400);
+  if (!images.front) return reply(`No front photo received. Got: ${got.join('; ') || 'no fields'}`, 400);
   const id = crypto.randomUUID();
   await Promise.all(Object.entries(images).map(([side, bytes]) =>
     env.CACHE.put(`centering:${id}:${side}`, bytes, { expirationTtl: KEEP_SECONDS })));
