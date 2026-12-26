@@ -2,6 +2,8 @@
 // The phone reads the COMC page itself; this only parses the text and looks up stored TCGplayer prices.
 import { findVersions, normalizeNumber } from './tcg.js';
 import { cardKey, getPicks } from './comc-picks.js';
+import { linkSource } from './card-links.js';
+import { ebayCard, collxCard } from './tcg-links.js';
 
 const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85 };
 const money = n => n == null ? 'n/a' : `$${Number(n).toFixed(2)}`;
@@ -50,20 +52,29 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 
-// POST {text}, from the Shortcut. A confirmed card or a single version comes back as text for a popup.
+const site = card => (card.site === 'eBay' || card.site === 'CollX' ? card.site : 'COMC');
+
+// POST {text, link}, from the Shortcut. The link says which site the card is on; without one it is COMC. A confirmed card or a single version comes back as text for a popup.
 // Only a card that still needs confirming comes back as a URL (the card travels in it).
 export async function handleComcPrice(request, env, cors) {
   const reply = text => new Response(text, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
-  const raw = (await request.text()).slice(0, 200000);
-  let text = raw;
-  try { text = JSON.parse(raw).text ?? raw; } catch { /* plain text body */ }
-  const card = parseComcPage(text);
+  const raw = (await request.text()).slice(0, 1000000);
+  let text = raw, link;
+  try { const body = JSON.parse(raw); text = String(body.text ?? (body.link ? '' : raw)); link = body.link; } catch { /* plain text body */ }
+  const source = linkSource(link);
+  let card;
+  try {
+    card = source === 'ebay' ? await ebayCard(env, link) : source === 'collx' ? collxCard(text) : parseComcPage(text);
+  } catch (e) {
+    console.error('tcg price:', e.message);
+    return reply("Couldn't read that eBay listing. It may have ended.");
+  }
   if (!card) return reply("Couldn't find a card on that page. Share it from the card's own screen.");
   const found = await lookup(env, card);
   if (found.error) return reply(`${title(card)}\n${setLine(card)}\n\n${found.error}`);
   const only = found.picked || (found.versions.length === 1 ? found.versions[0] : null);
   if (only) return reply(summary(card, only));
-  const data = b64(JSON.stringify({ l: card.line, n: card.name, p: card.web, a: card.auction }));
+  const data = b64(JSON.stringify(card.site ? { c: card } : { l: card.line, n: card.name, p: card.web, a: card.auction }));
   return reply(`${new URL(request.url).origin}/comc-check?d=${data}`);
 }
 
@@ -71,6 +82,7 @@ export async function handleComcPrice(request, env, cors) {
 function fromUrl(url) {
   try {
     const d = JSON.parse(unb64(url.searchParams.get('d') || ''));
+    if (d.c) return { ...d.c, line: String(d.c.line), name: String(d.c.name || ''), site: site(d.c) };
     return parseComcPage(`${d.l}\n${d.n}\n${d.p == null ? '' : `$${Number(d.p).toFixed(2)}`}${d.a ? '\ncurrent bid' : ''}`);
   } catch {
     return null;
@@ -118,12 +130,12 @@ async function lookup(env, card) {
   if (!card.game || !card.number) return { error: 'Prices are only available for Pokemon and One Piece cards with a number.' };
   const index = await env.CACHE.get(`tcg:idx:${CATS[card.game]}`, 'json');
   if (!index) return { error: 'TCG prices are still loading. Try again later.' };
-  let versions = findVersions(index, { game: card.game, number: card.number, total: '' }, card.line);
+  let versions = findVersions(index, { game: card.game, number: card.number, total: card.total || '' }, card.line);
   if (card.game !== 'onepiece') versions = narrowSets(versions, index, card.line);
   if (!versions.length) return { error: `No TCGplayer match for #${card.shown}.` };
   const history = await env.CACHE.get(`tcg:hist:${CATS[card.game]}`, 'json');
   for (const v of versions) v.was = history?.prices[v.id] || [null, null];
-  const key = cardKey(card.line, card.name);
+  const key = card.key || cardKey(card.line, card.name);
   const saved = (await getPicks(env, [key]))[key];
   return { versions, key, picked: versions.find(v => v.id === saved) };
 }
@@ -135,7 +147,7 @@ function compareTo(card, v) {
   if (compare && v.market > 0) {
     const pct = Math.round((card.price - v.market) / v.market * 100);
     color = pct <= -10 ? 'good' : pct >= 10 ? 'bad' : 'even';
-    note = `COMC ${Math.abs(pct)}% ${pct <= 0 ? 'under' : 'over'}`;
+    note = `${site(card)} ${Math.abs(pct)}% ${pct <= 0 ? 'under' : 'over'}`;
   }
   const [m1, m3] = v.was.map(old => {
     if (!old || v.market == null) return '—';
@@ -145,13 +157,13 @@ function compareTo(card, v) {
   return { color, note, trend: `1M ${m1} · 3M ${m3}` };
 }
 
-const title = card => `${card.name.replace(/\[[^\]]*\]/g, '').trim()} · COMC ${money(card.price)}`;
+const title = card => `${card.name ? `${card.name.replace(/\[[^\]]*\]/g, '').trim()} · ` : ''}${site(card)} ${money(card.price)}`;
 const setLine = card => card.line.replace(/ - \[Base\]/i, '');
 
 export function summary(card, v) {
   const { color, note, trend } = compareTo(card, v);
   const dot = { good: '🟢 ', even: '🟡 ', bad: '🔴 ' }[color] || '';
-  const out = [`${dot}COMC ${money(card.price)}${note ? ` · ${note.replace('COMC ', '')}` : ''}`, `TCG ${money(v.market)}`, trend];
+  const out = [`${dot}${site(card)} ${money(card.price)}${note ? ` · ${note.replace(`${site(card)} `, '')}` : ''}`, `TCG ${money(v.market)}`, trend];
   if (card.graded) out.push('Graded: TCG price is for raw.');
   if (card.japanese && card.game === 'onepiece') out.push('TCG price is for ENGLISH.');
   return out.join('\n');
