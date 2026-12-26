@@ -29,11 +29,44 @@ export function withPrintRun(q, text) {
   return run ? `${q} /${run.replace(/,/g, '')}` : q;
 }
 
-// POST {text} or plain page text. Empty reply when no card is found, so the Shortcut's text box starts blank.
-export async function handleComcCardLadder(request, cors) {
+// Names Max edited, kept by the automatic name so every copy of a card (and both kinds of COMC page) shares one.
+// Changing the cleanup rules above changes these keys, so saved names would need moving to the new ones.
+const MAX_ROWS = 5000;
+const TABLE = 'CREATE TABLE IF NOT EXISTS comc_search_names (auto_name TEXT PRIMARY KEY, name TEXT NOT NULL, updated_at TEXT NOT NULL)';
+const nameKey = auto => auto.toLowerCase().slice(0, 300);
+
+async function savedName(env, auto) {
+  try {
+    return (await env.DB.prepare('SELECT name FROM comc_search_names WHERE auto_name = ?').bind(nameKey(auto)).first())?.name || auto;
+  } catch { return auto; }   // no table yet, or the database is down: the automatic name still works
+}
+
+// Writes only when the name changed. Going back to the automatic name forgets the saved one.
+async function saveName(env, auto, typed) {
+  const name = typed.replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!name || name === await savedName(env, auto)) return;
+  await env.DB.prepare(TABLE).run();
+  if (name === auto) {
+    await env.DB.prepare('DELETE FROM comc_search_names WHERE auto_name = ?').bind(nameKey(auto)).run();
+    return;
+  }
+  await env.DB.prepare(`INSERT INTO comc_search_names (auto_name, name, updated_at)
+    SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM comc_search_names) < ${MAX_ROWS} OR EXISTS (SELECT 1 FROM comc_search_names WHERE auto_name = ?1)
+    ON CONFLICT(auto_name) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`)
+    .bind(nameKey(auto), name, new Date().toISOString()).run();
+}
+
+// POST {text} → the name to search (a saved one wins). POST {text, save} → remembers the edited name for that card.
+// Empty reply when no card is found, so the Shortcut's text box starts blank.
+export async function handleComcCardLadder(request, env, cors) {
+  const reply = text => new Response(text, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
   const raw = (await request.text()).slice(0, 200000);
-  let text = raw;
-  try { text = JSON.parse(raw).text ?? raw; } catch { /* plain text body */ }
+  let text = raw, save;
+  try { const body = JSON.parse(raw); text = body.text ?? raw; save = body.save; } catch { /* plain text body */ }
   const card = parseComcPage(text);
-  return new Response(card ? withPrintRun(cardLadderQuery(card), text) : '', { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (!card) return reply('');
+  const auto = withPrintRun(cardLadderQuery(card), text);
+  if (typeof save !== 'string') return reply(await savedName(env, auto));
+  try { await saveName(env, auto, save); } catch (e) { console.error('search name:', e.message); return reply('Not saved'); }
+  return reply('Saved');
 }

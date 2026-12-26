@@ -144,7 +144,7 @@ export default {
     if (path === '/tcg-history' && request.method === 'GET') return handleTcgHistory(new URL(request.url), env, cors);
     if (path === '/comc-price' && request.method === 'POST') return handleComcPrice(request, env, cors);
     if (path === '/comc-check' && request.method === 'GET') return handleComcCheck(new URL(request.url), env);
-    if (path === '/comc-cardladder' && request.method === 'POST') return handleComcCardLadder(request, cors);
+    if (path === '/comc-cardladder' && request.method === 'POST') return handleComcCardLadder(request, env, cors);
     if ((path === '/comc-picks' || path === '/comc-picks/get') && request.method === 'POST') return handleComcPicks(path, request, env, cors);
     if (path === '/centering' && request.method === 'POST') return handleCenteringUpload(request, env, cors);
     if (path === '/centering-img' && request.method === 'GET') return handleCenteringImage(url, env, cors);
