@@ -71,7 +71,7 @@ export function cleanTitle(title) {
 
 // CollX's Details block, from the page text the phone read (with or without line breaks)
 export function collxName(text) {
-  const t = String(text || '').replace(/\s+/g, ' ');
+  const t = String(text || '').replace(/[•◦▪▫‣⁃●○·]/g, ' ').replace(/\s+/g, ' ');   // iPhone text puts a bullet before each detail
   const block = t.match(/View in Database (.{0,120}?)Type (?:Single|Graded|.{0,40}?Cards?)\b.*?Category (.+?) Name (.+?) (?:Year (\d{4}) )?Set (.+?) Number (# ?\S+)/);
   if (!block) return '';
   const [, before, category, name, year, set, number] = block;
@@ -85,11 +85,19 @@ export function collxName(text) {
   ].join(' ').replace(/(^|\s)-(?=\s|$)/g, ' ').replace(/\bautograph(s|ed)?\b|\bautos\b/gi, 'Auto').replace(/\s+/g, ' ').trim();
 }
 
-// The menu's second button: COMC for a card found on eBay, eBay for everything else
-export function otherSearch(source, name) {
-  if (source !== 'ebay') return { button: 'eBay', url: `ebay://launch?nav=item.query&keywords=${encodeURIComponent(name)}` };
-  // COMC finds nothing when the search has a print run or a grade, and # ? / % & , break its address
-  const q = name.replace(/(^|\s)\/\d+(?=\s|$)/g, ' ').replace(/\b(PSA|BGS|BVG|CGC|SGC)\s+(\d+(\.5)?|Authentic)\b/gi, ' ')
-    .replace(/[#?/%&,]/g, ' ').trim().split(/\s+/).map(encodeURIComponent).join('+');
-  return { button: 'COMC', url: `https://www.comc.com/Cards,sr,=${q},i100` };
+const ebaySearch = name => `ebay://launch?nav=item.query&keywords=${encodeURIComponent(name)}`;
+const cardLadderSearch = name => `https://app.cardladder.com/sales-history?direction=desc&q=${encodeURIComponent(name)}`;
+// COMC finds nothing when the search has a print run or a grade, and # ? / % & , break its address
+const comcSearch = name => `https://www.comc.com/Cards,sr,=${name.replace(/(^|\s)\/\d+(?=\s|$)/g, ' ')
+  .replace(/\b(PSA|BGS|BVG|CGC|SGC)\s+(\d+(\.5)?|Authentic)\b/gi, ' ')
+  .replace(/[#?/%&,]/g, ' ').trim().split(/\s+/).map(encodeURIComponent).join('+')},i100`;
+
+// What the Shortcut shows for this card: options is the list of buttons, and each search button's label
+// is also a key holding the address to open. button and url serve copies made before the list existed.
+export function searchMenu(source, name, hasTcgPrice) {
+  const searches = { 'Card Ladder': cardLadderSearch(name) };
+  if (source !== 'ebay') searches.eBay = ebaySearch(name);
+  if (source !== 'comc') searches.COMC = comcSearch(name);
+  const button = source === 'ebay' ? 'COMC' : 'eBay';
+  return { ...searches, options: [...Object.keys(searches), ...(hasTcgPrice ? ['TCG Price'] : []), 'Edit Name'], button, url: searches[button] };
 }

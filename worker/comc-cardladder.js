@@ -1,6 +1,6 @@
 // ── Card search for the iPhone Shortcut: COMC item page text in, a cleaned card name out ──
 import { parseComcPage } from './comc-price.js';
-import { linkSource, ebayItemId, ebayTitle, cleanTitle, collxName, otherSearch } from './card-links.js';
+import { linkSource, ebayItemId, ebayTitle, cleanTitle, collxName, searchMenu } from './card-links.js';
 
 // "2023 Set - Insert - [Base] #CPA-XX /150" + "Player [PSA 10 GEM MT]" → "2023 Set Insert #CPA-XX /150 Player PSA 10"
 export function cardLadderQuery({ line, name }) {
@@ -68,10 +68,11 @@ async function identify(env, source, link, text) {
   if (source === 'collx') { const auto = collxName(text); return { auto, key: nameKey(auto) }; }
   const card = parseComcPage(text);
   const auto = card ? withPrintRun(cardLadderQuery(card), text) : '';
-  return { auto, key: nameKey(auto) };
+  // TCG Price can only look up Pokemon and One Piece cards from COMC pages
+  return { auto, key: nameKey(auto), tcg: !!(card?.game && card.number) };
 }
 
-// POST {text, link} → {name, button, url}: the name to search (a saved one wins) and the menu's second button.
+// POST {text, link} → {name, options, …}: the name to search (a saved one wins) and the buttons to show, see searchMenu.
 // Add save to remember an edited name. Without link it answers with just the name, as older copies of the Shortcut expect.
 export async function handleComcCardLadder(request, env, cors) {
   const reply = text => new Response(text, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
@@ -79,7 +80,7 @@ export async function handleComcCardLadder(request, env, cors) {
   let text = raw, save, link;
   try { const body = JSON.parse(raw); text = String(body.text ?? (body.link ? '' : raw)); save = body.save; link = body.link; } catch { /* plain text body */ }
   const source = linkSource(link);
-  const { auto, key } = await identify(env, source, link, text);
+  const { auto, key, tcg } = await identify(env, source, link, text);
   if (typeof save === 'string') {
     if (!key) return reply('');
     try { await saveName(env, auto, save, key); } catch (e) { console.error('search name:', e.message); return reply('Not saved'); }
@@ -87,5 +88,5 @@ export async function handleComcCardLadder(request, env, cors) {
   }
   const name = key ? await savedName(env, auto, key) : '';
   if (!link) return reply(name);
-  return new Response(JSON.stringify({ name, ...otherSearch(source, name) }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify({ name, ...searchMenu(source, name, tcg) }), { headers: { ...cors, 'Content-Type': 'application/json' } });
 }
