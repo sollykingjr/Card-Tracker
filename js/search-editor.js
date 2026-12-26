@@ -30,7 +30,7 @@ function seEscapeRegex(s) {
 
 // Rules-based cleanup used by the "Suggested" button.
 function seSuggest(text) {
-  let t = ' ' + String(text || '') + ' ';
+  let t = ' ' + stripTeamNames(text) + ' ';
   // Emojis and decorative symbols
   t = t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{FE0F}]/gu, ' ');
   t = t.replace(/[!*~]+/g, ' ');
@@ -88,7 +88,7 @@ function openSearchEditor(opts) {
   if (!full || (!onApply && !SE_PLATFORMS[opts.platform])) return;
   const player = seFindPlayer(full, opts.playerHint);
   seState = { platform: opts.platform, full, player, key: opts.key || '', onApply, maxLen: opts.maxLen || 0 };
-  const start = (opts.startText && String(opts.startText).trim()) || (seState.key && seStorageGet(seState.key)) || full;
+  const start = (opts.startText && String(opts.startText).trim()) || (seState.key && seStorageGet(seState.key)) || (/^(wl|sr):/.test(seState.key) ? stripTeamNames(full) : full);   // listing titles lose their team
   const heading = opts.heading || `Search ${SE_PLATFORMS[opts.platform]}`;
   const applyLabel = opts.applyLabel || `Search ${SE_PLATFORMS[opts.platform]}`;
   const fullLabel = opts.fullLabel || 'Full name';

@@ -8,6 +8,7 @@ on:
     paths:
       - 'worker.js'
       - 'worker/**'
+      - 'js/team-names.js'
       - 'wrangler.toml'
 
 jobs:

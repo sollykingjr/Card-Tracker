@@ -1,4 +1,6 @@
 // ── Reads the card name from a shared eBay or CollX link, for the iPhone Price Check shortcut ──
+import '../js/team-names.js';   // sets globalThis.stripTeamNames
+
 let token = null; // { value, until }
 
 const firstUrl = s => String(s || '').match(/https?:\/\/[^\s"'<>]+/i)?.[0] || '';
@@ -74,7 +76,7 @@ export function cleanTitle(title) {
   // Only the print run, never the copy's own number. Pokemon-style 025/165 is a card number and years (2022/23, 22/23 at the start) stay.
   if (!TCG.test(t)) t = t.replace(/(^|\s)#?(\d{0,5})\s?\/\s?(\d{1,5})(?=[\s,]|$)/g, (m, sp, own, run, at) =>
     (/^(19|20)\d\d$/.test(own) || (!t.slice(0, at).trim() && own.length === 2)) ? m : `${sp}/${run}`);
-  return t.replace(/(^|\s)[-–—,.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').replace(/\b(Auto)(\s+Auto)+\b/gi, 'Auto').trim();
+  return globalThis.stripTeamNames(t.replace(/(^|\s)[-–—,.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').replace(/\b(Auto)(\s+Auto)+\b/gi, 'Auto').trim());
 }
 
 // CollX's Details block, from the page text the phone read (with or without line breaks)

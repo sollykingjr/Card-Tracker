@@ -236,7 +236,7 @@ function wlOpenSearch(platform) {
 // Copy Name: copies the same name the searches start from, then closes the menu
 function wlCopyName(btn) {
   if (!wlSearchCtx || !navigator.clipboard) return;
-  navigator.clipboard.writeText(wlSearchCtx.text).then(() => {
+  navigator.clipboard.writeText(stripTeamNames(wlSearchCtx.text)).then(() => {
     btn.textContent = 'Copied!';
     btn.style.background = 'var(--b5-bg)';
     btn.style.color = 'var(--b5-tx)';
