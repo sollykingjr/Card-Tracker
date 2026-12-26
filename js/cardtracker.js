@@ -1075,6 +1075,7 @@ function ctOpenCard(idx) {
     <div class="ct-menu" id="ct-menu">
       <div class="ct-menu-item" onclick="ctRefreshScans()">Refresh Scans</div>
       <div class="ct-menu-item" onclick="ctShowEditMetadata(${idx})">Edit Metadata</div>
+      <div id="cc-menu"><!--cc-menu--><!--/cc-menu--></div>
       ${CARD_DB_URL && safeNum(c.salePrice) > 0 ? `<div class="ct-menu-item" onclick="ctShowRefund(${idx})">Refund / cancel sale</div>` : ''}
       <div class="ct-menu-item" onclick="ebayOpenListingForm('${(c.itemId||'').replace(/'/g,"\\'")}')">List on eBay</div>
       ${ctGetTags(c).includes('Listed') ? `<div class="ct-menu-item" onclick="emlOpenForCard('${(c.itemId||'').replace(/'/g,"\\'")}')">Edit eBay listing</div>` : ''}
@@ -1108,6 +1109,7 @@ function ctOpenCard(idx) {
         }
         return `<div class="scard"><div class="slbl">Sale Date</div><div class="sval">—</div></div>`;
       })()}
+      <div id="cc-slot" style="display:contents"><!--cc-slot--><!--/cc-slot--></div>
     </div>
     <div id="ct-tcg"></div>
      <div style="display:flex;gap:8px;margin-top:4px">
@@ -1134,6 +1136,7 @@ function ctOpenCard(idx) {
   ctRenderInHand(idx);
   ctRenderListing(idx);
   if (typeof cardTcgModal === 'function') cardTcgModal(idx);
+  if (typeof ccModal === 'function') ccModal(idx);
   ctLoadTags(); ctLoadInHand();
   if (c.itemId) ctLoadScans(c.itemId);
   if (CARD_DB_URL && c.itemId && c.salePrice) ctLoadSaleBreakdown(c.itemId);

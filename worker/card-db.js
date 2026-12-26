@@ -6,6 +6,7 @@ import { getGoogleAccessTokenForSheets } from './cardmeta.js';
 import { notifyCronFailure } from './misc.js';
 import { parseFileName } from './parse-file-name.js';
 import { cardTcgAll, cardTcgOptions, cardTcgPick } from './card-tcg.js';
+import { getCentering, saveCentering } from './card-centering.js';
 import { parseCsv, comcCard, comcDate, toCentsStr } from './comc-import.js';
 
 const LOOKBACK_DAYS = 30;
@@ -787,7 +788,8 @@ const CARD_DB_ROUTES = new Set([
   'GET:/intake-counts', 'GET:/pending', 'POST:/pending/suggest', 'POST:/pending/confirm', 'POST:/pending/skip', 'GET:/parse', 'GET:/sports',
   'POST:/manual-add', 'POST:/comc-import', 'GET:/sale-review', 'POST:/sale-review/dismiss',
   'GET:/sale-import', 'GET:/purchase-import', 'GET:/backup-run',
-  'GET:/card-tcg', 'POST:/card-tcg'
+  'GET:/card-tcg', 'POST:/card-tcg',
+  'GET:/card-centering', 'POST:/card-centering'
 ]);
 
 export async function handleCardDb(request, env, cors) {
@@ -808,6 +810,10 @@ export async function handleCardDb(request, env, cors) {
       case '/card-tcg': {
         if (request.method === 'POST') { const b = await body(); return out(await cardTcgPick(env, String(b.itemId || ''), b.versionId)); }
         return out(q('item_id') ? await cardTcgOptions(env, q('item_id')) : await cardTcgAll(env));
+      }
+      case '/card-centering': {
+        if (request.method === 'POST') { const b = await body(); return out(await saveCentering(env, String(b.itemId || ''), b.data)); }
+        return out(await getCentering(env, q('item_id') || ''));
       }
       case '/card-search': return out(await cardSearch(env, q('q')));
       case '/intake-counts': {
