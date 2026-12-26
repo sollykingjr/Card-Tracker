@@ -20,6 +20,7 @@ import { handleCardDb, runCardSyncJobs, runBackupJob } from './worker/card-db.js
 import { handleProspects } from './worker/prospects.js';
 import { handleWatchSettings } from './worker/prospect-watch.js';
 import { handleComcPicks } from './worker/comc-picks.js';
+import { handleCenteringUpload, handleCenteringImage } from './worker/centering.js';
 import { handleComcPrice, handleComcCheck } from './worker/comc-price.js';
 import { handleTcgMatch, handleTcgPick, handleTcgHistory, refreshTcgIndex } from './worker/tcg.js';
 
@@ -143,6 +144,8 @@ export default {
     if (path === '/comc-price' && request.method === 'POST') return handleComcPrice(request, env, cors);
     if (path === '/comc-check' && request.method === 'GET') return handleComcCheck(new URL(request.url), env);
     if ((path === '/comc-picks' || path === '/comc-picks/get') && request.method === 'POST') return handleComcPicks(path, request, env, cors);
+    if (path === '/centering' && request.method === 'POST') return handleCenteringUpload(request, env, cors);
+    if (path === '/centering-img' && request.method === 'GET') return handleCenteringImage(url, env, cors);
     if (path === '/tcg-pick' && request.method === 'POST') return handleTcgPick(request, env, cors);
     if (path === '/debug-raw-watchlist' && request.method === 'GET') return handleDebugRawWatchlist(request, env, cors);
     if (path === '/scan' && request.method === 'GET') return handleScan(request, env, cors);
