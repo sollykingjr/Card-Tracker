@@ -25,7 +25,7 @@ const CenteringView = (() => {
       const d = lines()[side][kind].off;
       return side === 'R' || side === 'B' ? (vertical(side) ? W : H) - 1 - d : d;
     };
-    let side = 'L', kind = 'inner', view = null;
+    let side = 'L', kind = 'inner', view = null, wide = false;
 
     const root = el('div', 'position:fixed;inset:0;z-index:1000;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:15px -apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)');
     const column = el('div', 'display:flex;flex-direction:column;width:100%;max-width:700px;height:100%;min-height:0');
@@ -40,7 +40,8 @@ const CenteringView = (() => {
 
     const head = el('div', 'display:flex;align-items:center;gap:10px;padding:10px 12px');
     const numbers = el('div', 'flex:1;font-weight:600;line-height:1.35;white-space:pre-line');
-    head.append(numbers, button('Reset', 'padding:9px 14px', () => { reset(); show(side); }), button('Done', 'padding:9px 16px', close));
+    const zoom = button('Zoom out', 'padding:9px 12px', () => { wide = !wide; show(side); });
+    head.append(numbers, zoom, button('Reset', 'padding:9px 12px', () => { reset(); show(side); }), button('Done', 'padding:9px 12px', close));
 
     const tabs = el('div', 'display:flex;gap:6px;padding:0 12px 8px');
     const tabFor = Object.fromEntries(SIDES.map(s => [s, button(NAMES[s], 'flex:1;padding:9px 0', () => show(s))]));
@@ -102,15 +103,16 @@ const CenteringView = (() => {
       numbers.textContent = summary();
     }
 
-    // Zoom in on one edge, far enough out that both of its lines are in sight
+    // Zoom in on one edge, far enough out that both of its lines are in sight. Zoomed out shows the whole photo.
     function show(which) {
       side = which;
       const box = svg.getBoundingClientRect();
       const across = vertical(side) ? box.width : box.height;
       const a = place(side, 'outer'), b = place(side, 'inner');
-      const scale = Math.min(box.width / (W * 0.22), across / (Math.abs(a - b) * 1.8 || 1));
+      const scale = wide ? Math.min(box.width / W, box.height / H) : Math.min(box.width / (W * 0.22), across / (Math.abs(a - b) * 1.8 || 1));
       const w = box.width / scale, h = box.height / scale, mid = (a + b) / 2;
-      view = { scale, w, h, x: (vertical(side) ? mid : W / 2) - w / 2, y: (vertical(side) ? H / 2 : mid) - h / 2 };
+      view = { scale, w, h, x: (wide || !vertical(side) ? W / 2 : mid) - w / 2, y: (wide || vertical(side) ? H / 2 : mid) - h / 2 };
+      zoom.textContent = wide ? 'Zoom in' : 'Zoom out';
       for (const [s, n] of Object.entries(tabFor)) n.style.borderColor = s === side ? '#fff' : '#444';
       less.textContent = vertical(side) ? '◀' : '▲';
       more.textContent = vertical(side) ? '▶' : '▼';
@@ -142,7 +144,9 @@ const CenteringView = (() => {
         return;
       }
       drag.x = e.clientX; drag.y = e.clientY;
-      if (drag.mode === 'line') move(side, kind, over * SPEED / view.scale);
+      if (wide) { // zoomed out: both lines travel together, as fast as the finger
+        if (drag.mode === 'line') for (const k of ['outer', 'inner']) move(side, k, over / view.scale);
+      } else if (drag.mode === 'line') move(side, kind, over * SPEED / view.scale);
       else {
         const [axis, size, full] = vertical(side) ? ['y', view.h, H] : ['x', view.w, W];
         view[axis] = Math.max(-size / 2, Math.min(full - size / 2, view[axis] - along / view.scale));
