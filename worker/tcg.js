@@ -1,9 +1,11 @@
 // ── TCGplayer market prices (via TCGCSV) for Pokemon and One Piece watchlist items ──
 // A daily index per category lives in KV. Picks are stored per eBay item ID, never per title.
+import { OTHER_GAMES } from './tcg-games.js';
 const BASE = 'https://tcgcsv.com/tcgplayer';
-const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2, lorcana: 71 };
-// Yu-Gi-Oh has many more sets and only owned cards use it, so it and Lorcana refresh weekly
-const WEEKLY = [2, 71];
+export const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2, ...Object.fromEntries(OTHER_GAMES) };
+const ALWAYS = [68, 3, 85]; // used by the watchlist and COMC; the rest only when you own a card
+export const NEED_KEY = 'tcg:need';
+// Games only owned cards use refresh weekly
 const RETRY = 6 * 3600000; // a failed build is not retried right away
 const DAY = 86400000;
 const HEADERS = { 'User-Agent': 'CardTracker/1.0' };
@@ -57,9 +59,10 @@ async function buildIndex(cat) {
 
 // Cron: rebuilds at most one out-of-date category per run.
 export async function refreshTcgIndex(env) {
-  for (const cat of Object.values(CATS)) {
+  const need = (await env.CACHE.get(NEED_KEY, 'json')) || [];
+  for (const cat of [...ALWAYS, ...need]) {
     const meta = Number(await env.CACHE.get(`tcg:at:${cat}`)) || 0;
-    if (WEEKLY.includes(cat) ? Date.now() - meta < 7 * DAY : meta >= lastUpdate(Date.now())) continue;
+    if (!ALWAYS.includes(cat) ? Date.now() - meta < 7 * DAY : meta >= lastUpdate(Date.now())) continue;
     if (Date.now() - (Number(await env.CACHE.get(`tcg:try:${cat}`)) || 0) < RETRY) continue;
     await env.CACHE.put(`tcg:try:${cat}`, String(Date.now()));
     const index = await buildIndex(cat);

@@ -1,4 +1,4 @@
-// ── TCGplayer price on owned Pokemon / One Piece / Yu-Gi-Oh / Lorcana cards ─────
+// ── TCGplayer price on owned trading card game cards ────────────────────────────
 // Home banner for cards waiting to be connected, a screen to connect them, and a block in the card modal.
 let cardTcg = null;            // {linked, todo, loading}
 let cardTcgAt = 0, cardTcgPending = null;
@@ -81,10 +81,10 @@ function cardTcgSearchButton(c, v) {
 // Block in the card modal
 function cardTcgModal(idx) {
   const c = cards[idx];
-  if (!c?.itemId || c.salePrice || !/pok[eé]mon|one ?piece|yu-?gi|lorcana/i.test(c.sport || '')) return;
+  if (!c?.itemId || c.salePrice) return;
   const paint = () => {
     const box = document.getElementById('ct-tcg');
-    if (!box || ctOpenCardIdx !== idx) return;
+    if (!box || ctOpenCardIdx !== idx || !cardTcg?.ids?.includes(c.itemId)) return; // not a card game card
     const v = cardTcg?.linked[c.itemId];
     const todo = cardTcg?.todo.find(t => t.itemIds.includes(c.itemId));
     let html = '';

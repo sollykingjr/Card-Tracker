@@ -1,9 +1,8 @@
-// ── Links owned Pokemon / One Piece / Yu-Gi-Oh / Lorcana cards to their TCGplayer product ──
+// ── Links owned trading card game cards to their TCGplayer product ──
 // Only the link is stored (table card_tcg, written when it is first made or changed).
 // Prices are read from the stored indexes each time, so price updates cost no database writes.
-import { numberKey } from './tcg.js';
-
-const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2, lorcana: 71 };
+import { numberKey, CATS, NEED_KEY } from './tcg.js';
+import { OTHER_GAMES } from './tcg-games.js';
 
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/pokemon/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -17,8 +16,9 @@ export function gameOf(c) {
   if (String(c.sport).match(/pok[eé]mon/i)) return other ? null : japanese ? 'pokemonjp' : 'pokemon';
   if (/onepiece/.test(sport)) return other || japanese ? null : 'onepiece';
   if (/yugioh/.test(sport)) return other || japanese ? null : 'yugioh';
-  if (/lorcana/.test(sport)) return other || japanese ? null : 'lorcana';
-  return null;
+  const where = [c.sport, c.set_name].map(fold);
+  const game = OTHER_GAMES.find(([, , pattern]) => where.some(w => pattern.test(w)))?.[0];
+  return game && !other && !japanese ? game : null;
 }
 
 // Cards with the same description are the same card, so one confirmation covers them
@@ -80,6 +80,7 @@ export function match(index, c, game) {
   for (const [productId, name, set, , prices] of hits) {
     for (const [type] of prices.length ? prices : [['']]) versions.push({ id: `${productId}|${type}`, type });
   }
+  if (/\bfoil\b/.test(d) && !/reverse/.test(d)) versions = narrow(versions, v => /foil/i.test(v.type));
   if (/reverse/.test(d)) versions = narrow(versions, v => /reverse/i.test(v.type));
   if (/1st ed/.test(d)) versions = narrow(versions, v => /1st/i.test(v.type));
   else if (/unlimited/.test(d)) versions = narrow(versions, v => /unlimited/i.test(v.type));
@@ -113,8 +114,7 @@ const COLS = 'item_id, sport, set_name, variation, version, card_no, player_name
 
 async function load(env) {
   await env.DB.prepare(TABLE).run();
-  const cards = (await env.DB.prepare(`SELECT ${COLS} FROM cards WHERE status = 'owned' AND date_sold IS NULL
-    AND (sport LIKE 'Pok%' OR sport LIKE 'One%Piece' OR sport LIKE 'Yu%' OR sport LIKE '%Lorcana%')`).all()).results
+  const cards = (await env.DB.prepare(`SELECT ${COLS} FROM cards WHERE status = 'owned' AND date_sold IS NULL`).all()).results
     .map(c => ({ ...c, game: gameOf(c), sig: signature(c) })).filter(c => c.game);
   const links = new Map((await env.DB.prepare('SELECT * FROM card_tcg').all()).results.map(l => [l.item_id, l]));
   return { cards, links };
@@ -139,7 +139,11 @@ const save = (env, id, sig, versionId, how) => env.DB.prepare(
 // New clear matches are linked here; a card whose description was edited is matched again.
 export async function cardTcgAll(env) {
   const { cards, links } = await load(env);
-  const src = await sources(env, new Set(cards.map(c => c.game)));
+  const games = new Set(cards.map(c => c.game));
+  // Tell the price refresh which games you own; written only when that changes
+  const need = JSON.stringify([...games].map(g => CATS[g]).filter(cat => ![68, 3, 85].includes(cat)).sort((a, b) => a - b));
+  if (need !== await env.CACHE.get(NEED_KEY)) await env.CACHE.put(NEED_KEY, need);
+  const src = await sources(env, games);
   const current = c => { const l = links.get(c.item_id); return l && l.sig === c.sig ? l : null; };
   const chosen = new Map(cards.filter(c => current(c)?.how === 'you').map(c => [c.sig, current(c).version_id]));
   const linked = {}, todo = new Map(), writes = [], waiting = [];
@@ -164,7 +168,7 @@ export async function cardTcgAll(env) {
     }
   }
   for (let i = 0; i < writes.length; i += 50) await env.DB.batch(writes.slice(i, i + 50));
-  return { linked, todo: [...todo.values()], loading: waiting.length };
+  return { linked, todo: [...todo.values()], loading: waiting.length, ids: cards.map(c => c.item_id) };
 }
 
 // All choices for one card, for "Change"

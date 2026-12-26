@@ -7,11 +7,15 @@ import path from 'node:path';
 
 const BASE = process.env.TCG_ARCHIVE_BASE || 'https://tcgcsv.com/archive/tcgplayer';
 const NAMESPACE = '23e104faac8545dcb39b9283bf368a9b';
-const CATS = [68, 3, 85, 2, 71];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prices-'));
 const wrangler = (...args) => execFileSync(process.env.WRANGLER || 'npx',
   [...(process.env.WRANGLER ? [] : ['--yes', 'wrangler@4']), 'kv', 'key', ...args, '--namespace-id', NAMESPACE, '--remote'],
   { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+
+// Pokemon and One Piece always; other games once you own a card from one (the app records which)
+let need = [];
+try { need = JSON.parse(wrangler('get', 'tcg:need', '--text')) || []; } catch { /* none recorded yet */ }
+const CATS = [...new Set([68, 3, 85, ...need])];
 
 function put(key, data, ttlDays) {
   const file = path.join(dir, 'value.json');

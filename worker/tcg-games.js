@@ -1,0 +1,32 @@
+// ── Card games with TCGplayer prices (besides Pokemon, One Piece and Yu-Gi-Oh) ──
+// A game's prices are only downloaded once you own a card from it.
+// Matched against the card's sport and set, so the patterns are specific: "Topps Magic" is not Magic.
+export const OTHER_GAMES = [
+  ['magic', 1, /\bmagic the gathering\b|\bmtg\b|^magic\b/],
+  ['digimon', 63, /\bdigimon\b/],
+  ['lorcana', 71, /\blorcana\b/],
+  ['fleshblood', 62, /\bflesh (and )?blood\b/],
+  ['starwars', 79, /\bstar wars unlimited\b/],
+  ['fusionworld', 80, /\bfusion world\b/],
+  ['dragonball', 27, /\bdragon ball super\b/],
+  ['unionarena', 81, /\bunion arena\b/],
+  ['weiss', 20, /\bweiss\b/],
+  ['riftbound', 89, /\briftbound\b/],
+  ['gundam', 86, /\bgundam card game\b/],
+  ['vanguard', 16, /\bcardfight\b/],
+  ['forceofwill', 17, /\bforce of will\b/],
+  ['finalfantasy', 24, /\bfinal fantasy (tcg|trading card game)\b/],
+  ['grandarchive', 74, /\bgrand archive\b/],
+  ['sorcery', 77, /\bsorcery contested realm\b/],
+  ['hololive', 87, /\bhololive\b/],
+  ['godzilla', 88, /\bgodzilla card game\b/],
+  ['shadowverse', 73, /\bshadowverse\b/],
+  ['universus', 25, /\buniversus\b/],
+  ['dbz', 23, /\bdragon ball z (tcg|ccg)\b/],
+  ['metazoo', 66, /\bmetazoo\b/],
+  ['transformers', 57, /\btransformers tcg\b/],
+  ['naruto', 93, /\bnaruto card game\b/],
+  ['cyberpunk', 92, /\bcyberpunk tcg\b/],
+  ['palworld', 91, /\bpalworld official\b/],
+  ['cookierun', 90, /\bcookie ?run braverse\b/],
+];
