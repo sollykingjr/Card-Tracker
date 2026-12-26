@@ -707,7 +707,7 @@ function ebayRenderResult(ok, data, httpStatus, networkError) {
         style="display:flex;align-items:center;justify-content:center;height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;margin-top:18px">
         View on eBay (#${ebayEsc(data.listingId)})
       </a>
-      <button onclick="ebayDraft=null;document.getElementById('mcontent').innerHTML=_modalMainHtml;if(typeof ctOpenCardIdx!=='undefined'&&ctOpenCardIdx!==null&&typeof ctRenderTags==='function')ctRenderTags(ctOpenCardIdx)"
+      <button onclick="ebayDraft=null;document.getElementById('mcontent').innerHTML=_modalMainHtml;if(typeof ctOpenCardIdx!=='undefined'&&ctOpenCardIdx!==null&&typeof ctRenderTags==='function'){ctRenderTags(ctOpenCardIdx);cardTcgModal(ctOpenCardIdx)}"
         style="width:100%;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
         Done
       </button>`;

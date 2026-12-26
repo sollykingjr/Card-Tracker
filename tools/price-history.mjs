@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const BASE = process.env.TCG_ARCHIVE_BASE || 'https://tcgcsv.com/archive/tcgplayer';
 const NAMESPACE = '23e104faac8545dcb39b9283bf368a9b';
-const CATS = [68, 3, 85];
+const CATS = [68, 3, 85, 2, 71];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prices-'));
 const wrangler = (...args) => execFileSync(process.env.WRANGLER || 'npx',
   [...(process.env.WRANGLER ? [] : ['--yes', 'wrangler@4']), 'kv', 'key', ...args, '--namespace-id', NAMESPACE, '--remote'],
@@ -23,7 +23,7 @@ function put(key, data, ttlDays) {
 async function loadDay(date) {
   try {
     const saved = JSON.parse(wrangler('get', `tcg:day:${date}`, '--text'));
-    if (saved?.[3]) return saved;
+    if (CATS.every(cat => saved?.[cat])) return saved;
   } catch { /* not saved yet */ }
 
   const res = await fetch(`${BASE}/prices-${date}.ppmd.7z`, { headers: { 'User-Agent': 'CardTracker/1.0' } });

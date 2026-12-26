@@ -1,7 +1,10 @@
 // ── TCGplayer market prices (via TCGCSV) for Pokemon and One Piece watchlist items ──
 // A daily index per category lives in KV. Picks are stored per eBay item ID, never per title.
 const BASE = 'https://tcgcsv.com/tcgplayer';
-const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85 };
+const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2, lorcana: 71 };
+// Yu-Gi-Oh has many more sets and only owned cards use it, so it and Lorcana refresh weekly
+const WEEKLY = [2, 71];
+const RETRY = 6 * 3600000; // a failed build is not retried right away
 const DAY = 86400000;
 const HEADERS = { 'User-Agent': 'CardTracker/1.0' };
 const PICK_TTL = 180 * 86400;
@@ -12,6 +15,9 @@ const idxKey = cat => `tcg:idx:${cat}`;
 
 export const normalizeNumber = n =>
   String(n).split('/')[0].trim().toUpperCase().replace(/(^|[A-Z])0+(?=\d)/, '$1');
+
+// Yu-Gi-Oh numbers are written with or without the language code (LOB-EN001 / LOB-001)
+export const numberKey = (cat, n) => (cat === 2 ? normalizeNumber(n).replace(/-(EN|E)(?=\d)/, '-') : normalizeNumber(n));
 
 async function getResults(path) {
   await new Promise(r => setTimeout(r, 110)); // TCGCSV asks for ~100ms between requests
@@ -36,7 +42,7 @@ async function buildIndex(cat) {
         const number = (p.extendedData || []).find(e => e.name === 'Number')?.value;
         if (!number) continue;
         const total = String(number).split('/')[1] || '';
-        (cards[normalizeNumber(number)] ||= []).push(
+        (cards[numberKey(cat, number.split('/')[0])] ||= []).push(
           [p.productId, p.name, set, total ? normalizeNumber(total) : '', byId[p.productId] || []]);
       }
     } catch (e) {
@@ -53,7 +59,9 @@ async function buildIndex(cat) {
 export async function refreshTcgIndex(env) {
   for (const cat of Object.values(CATS)) {
     const meta = Number(await env.CACHE.get(`tcg:at:${cat}`)) || 0;
-    if (meta >= lastUpdate(Date.now())) continue;
+    if (WEEKLY.includes(cat) ? Date.now() - meta < 7 * DAY : meta >= lastUpdate(Date.now())) continue;
+    if (Date.now() - (Number(await env.CACHE.get(`tcg:try:${cat}`)) || 0) < RETRY) continue;
+    await env.CACHE.put(`tcg:try:${cat}`, String(Date.now()));
     const index = await buildIndex(cat);
     await env.CACHE.put(idxKey(cat), JSON.stringify(index));
     await env.CACHE.put(`tcg:at:${cat}`, String(index.at));

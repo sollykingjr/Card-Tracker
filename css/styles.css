@@ -1956,3 +1956,13 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .tcg-name small { display: block; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tcg-pick { padding: 8px 12px; }
 .tcg-trend { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--tx2); margin-top: 3px; }
+
+/* TCG price on owned cards */
+#ct-tcg:not(:empty) { margin: 10px 0; }
+.tcg-card { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--bdr2); border-radius: 12px; background: var(--surf2); }
+.tcg-card img { width: 52px; border-radius: 4px; display: block; }
+.tcg-card .tcg-name { flex: 1; min-width: 0; max-height: none; }
+.tcg-price { font-size: 15px; font-weight: 700; }
+.tcg-group { margin: 10px 0 16px; }
+.tcg-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.tcg-pick:disabled { opacity: .35; }

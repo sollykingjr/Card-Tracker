@@ -1109,6 +1109,7 @@ function ctOpenCard(idx) {
         return `<div class="scard"><div class="slbl">Sale Date</div><div class="sval">—</div></div>`;
       })()}
     </div>
+    <div id="ct-tcg"></div>
      <div style="display:flex;gap:8px;margin-top:4px">
        <button onclick="ctCopyId('${(c.itemId||'').replace(/'/g,"\\'")}', this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Copy Item ID</button>
        <button onclick="ctCopyName(${idx}, this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Copy Item Name</button>
@@ -1132,6 +1133,7 @@ function ctOpenCard(idx) {
   ctRenderTags(idx);
   ctRenderInHand(idx);
   ctRenderListing(idx);
+  if (typeof cardTcgModal === 'function') cardTcgModal(idx);
   ctLoadTags(); ctLoadInHand();
   if (c.itemId) ctLoadScans(c.itemId);
   if (CARD_DB_URL && c.itemId && c.salePrice) ctLoadSaleBreakdown(c.itemId);
