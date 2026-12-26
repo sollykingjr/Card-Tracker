@@ -21,11 +21,19 @@ export function cardLadderQuery({ line, name }) {
     .trim();
 }
 
+// The print run comes from the card's own title. Only when that has none, use the page's
+// "Qty Made: 50" or "Serial #: 4/50" line, and never the copy's own number.
+export function withPrintRun(q, text) {
+  if (!q || /(^|\s)\/\d/.test(q)) return q;
+  const run = text.match(/Qty Made:\s*([\d,]+)/i)?.[1] || text.match(/Serial #:\s*[\d,]+\s*\/\s*([\d,]+)/i)?.[1];
+  return run ? `${q} /${run.replace(/,/g, '')}` : q;
+}
+
 // POST {text} or plain page text. Empty reply when no card is found, so the Shortcut's text box starts blank.
 export async function handleComcCardLadder(request, cors) {
   const raw = (await request.text()).slice(0, 200000);
   let text = raw;
   try { text = JSON.parse(raw).text ?? raw; } catch { /* plain text body */ }
   const card = parseComcPage(text);
-  return new Response(card ? cardLadderQuery(card) : '', { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+  return new Response(card ? withPrintRun(cardLadderQuery(card), text) : '', { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
 }
