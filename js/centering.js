@@ -15,8 +15,12 @@ async function side(id, name, title, holder, saved, onChange) {
     const { width, height } = shot;
     // Lines confirmed earlier only fit a photo of the same size
     const old = (await saved).data?.[name];
-    const same = old && old.w === width && old.h === height;
-    if (same) shot.result = { ok: true, lines: old.lines, angle: old.angle };
+    const k = old ? width / old.w : 0; // the same photo at another size keeps its shape
+    if (k && Math.abs(old.h * k - height) <= height * 0.01) {
+      const grow = l => ({ off: l.off * k, slope: l.slope });
+      const lines = Object.fromEntries(Object.entries(old.lines).map(([s, l]) => [s, { outer: grow(l.outer), inner: grow(l.inner), mid: l.mid * k }]));
+      shot.result = { ok: true, lines, angle: old.angle };
+    }
     const { result } = shot;
     const notes = [];
     if (!result.ok) notes.push(el('div', 'font-weight:600', `Can't read this one. ${result.reason}.`));

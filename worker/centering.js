@@ -54,8 +54,8 @@ export async function handleCenteringImage(url, env, cors) {
   return new Response(data, { headers: { ...cors, 'Content-Type': imageType(new Uint8Array(data)), 'Cache-Control': 'private, max-age=3600' } });
 }
 
-// GET /centering-saved?id=… → what was confirmed for this upload's photo before
-// POST /centering-saved {id, data} → saves it. Only works for an upload from the last hour.
+// GET /centering-saved?id=… (a phone upload) or ?comc=… (the photo ID, from the browser extension)
+// POST /centering-saved {id or comc, data} → saves it. A side that isn't sent keeps what it had.
 export async function handleCenteringSaved(request, url, env, cors) {
   const reply = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
   let body = {};
@@ -63,16 +63,20 @@ export async function handleCenteringSaved(request, url, env, cors) {
     if (Number(request.headers.get('Content-Length')) > 10000) return reply({ error: 'too large' }, 413);
     try { body = await request.json(); } catch { return reply({ error: 'bad request' }, 400); }
   }
-  const id = String((request.method === 'POST' ? body?.id : url.searchParams.get('id')) || '');
-  const comc = /^[0-9a-f-]{36}$/.test(id) ? await env.CACHE.get(`centering:${id}:comc`) : null;
+  const param = name => String((request.method === 'POST' ? body?.[name] : url.searchParams.get(name)) || '');
+  const id = param('id'), direct = param('comc');
+  const comc = /^[0-9a-f-]{36}$/.test(direct) ? direct
+    : /^[0-9a-f-]{36}$/.test(id) ? await env.CACHE.get(`centering:${id}:comc`) : null;
   if (!comc) return request.method === 'POST' ? reply({ error: 'expired' }, 404) : reply({ canSave: false });
   await env.DB.prepare(TABLE).run();
   if (request.method === 'POST') {
     const data = cleanSides(body.data);
     if (!data) return reply({ error: 'bad request' }, 400);
+    const before = await env.DB.prepare('SELECT data FROM comc_centering WHERE comc_id = ?').bind(comc).first();
+    const merged = { ...(before ? JSON.parse(before.data) : {}), ...data };
     await env.DB.prepare(`INSERT INTO comc_centering (comc_id, data, updated_at) VALUES (?, ?, datetime('now'))
-      ON CONFLICT(comc_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(comc, JSON.stringify(data)).run();
-    return reply({ ok: true });
+      ON CONFLICT(comc_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(comc, JSON.stringify(merged)).run();
+    return reply({ ok: true, data: merged });
   }
   const row = await env.DB.prepare('SELECT data, updated_at FROM comc_centering WHERE comc_id = ?').bind(comc).first();
   return reply({ canSave: true, data: row ? JSON.parse(row.data) : null, savedAt: row?.updated_at || null });

@@ -32,7 +32,7 @@ const side = { lr: [52, 48], tb: [45, 55], lines: { L: line, R: line, T: line, B
 test('saved under the photo ID and found again on a later upload', async () => {
   const first = await upload(PHOTO);
   assert.deepEqual(await call('GET', first), [200, { canSave: true, data: null, savedAt: null }]);
-  assert.deepEqual(await call('POST', first, { front: side }), [200, { ok: true }]);
+  assert.deepEqual(await call('POST', first, { front: side }), [200, { ok: true, data: { front: { ...side, scan: '' } } }]);
   kv.clear();
   const [, got] = await call('GET', await upload(PHOTO));
   assert.deepEqual(got.data.front.lr, [52, 48]);
@@ -44,4 +44,13 @@ test('no photo address means nothing to save; bad input and expired uploads are 
   assert.deepEqual(await call('GET', none), [200, { canSave: false }]);
   assert.equal((await call('POST', none, { front: side }))[0], 404);
   assert.equal((await call('POST', await upload(PHOTO), { front: { ...side, lr: [90, 90] } }))[0], 400);
+});
+
+test('the extension reads and adds a side by photo ID', async () => {
+  const comc = '12e2f83e-529c-4bd9-8057-2e18dec07a95';
+  const url = new URL(`https://x/centering-saved?comc=${comc}`);
+  const read = async () => (await handleCenteringSaved(new Request(url), url, env, {})).json();
+  assert.deepEqual((await read()).data.front.lr, [52, 48]);
+  await handleCenteringSaved(new Request(url, { method: 'POST', body: JSON.stringify({ comc, data: { back: side } }) }), url, env, {});
+  assert.deepEqual(Object.keys((await read()).data).sort(), ['back', 'front']);
 });
