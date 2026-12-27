@@ -23,7 +23,7 @@ import { handleComcPicks } from './worker/comc-picks.js';
 import { handleCenteringUpload, handleCenteringImage, handleCenteringSaved } from './worker/centering.js';
 import { handleComcPrice, handleComcCheck } from './worker/comc-price.js';
 import { handleComcCardLadder } from './worker/comc-cardladder.js';
-import { handleTcgMatch, handleTcgPick, handleTcgHistory, refreshTcgIndex } from './worker/tcg.js';
+import { handleTcgMatch, handleTcgPick, handleTcgHistory, handleTcgIndex, refreshTcgIndex } from './worker/tcg.js';
 
 
 
@@ -142,6 +142,7 @@ export default {
     if (path === '/watch-remove' && request.method === 'POST') return handleRemoveFromWatch(request, env, cors);
     if (path === '/tcg-match' && request.method === 'POST') return handleTcgMatch(request, env, cors);
     if (path === '/tcg-history' && request.method === 'GET') return handleTcgHistory(new URL(request.url), env, cors);
+    if (path === '/tcg-index' && request.method === 'GET') return handleTcgIndex(new URL(request.url), env, cors);
     if (path === '/comc-price' && request.method === 'POST') return handleComcPrice(request, env, cors);
     if (path === '/comc-check' && request.method === 'GET') return handleComcCheck(new URL(request.url), env);
     if (path === '/comc-cardladder' && request.method === 'POST') return handleComcCardLadder(request, env, cors);

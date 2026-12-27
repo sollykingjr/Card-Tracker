@@ -158,6 +158,14 @@ export async function handleTcgHistory(url, env, cors) {
   return new Response(data, { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
 }
 
+// GET ?cat=3|68|85 -> public price list, so the COMC extension downloads one file instead of every set
+export async function handleTcgIndex(url, env, cors) {
+  const cat = Number(url.searchParams.get('cat'));
+  const data = ALWAYS.includes(cat) ? await env.CACHE.get(idxKey(cat)) : null;
+  if (!data) return json({ error: 'no index' }, cors, 404);
+  return new Response(data, { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=600' } });
+}
+
 // POST {itemId, versionId} saves a pick; an empty versionId clears it
 export async function handleTcgPick(request, env, cors) {
   const body = await request.json().catch(() => null);
