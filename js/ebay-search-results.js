@@ -1209,10 +1209,11 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
   if (filterText) document.getElementById('sr-digest-search').value = filterText;
   srTrackResume({ digestKey, label, searchId: searchIdFilter || null }, () => ({ showAll, filterText }));
 
-  document.getElementById('sr-back-btn').onclick = async () => {
+  const backToMain = async () => {
     await initSearchResults();
     window.scrollTo(0, srUIState.scrollY);
   };
+  document.getElementById('sr-back-btn').onclick = backToMain;
   document.getElementById('sr-show-all-btn').onclick = () => {
     showAll = !showAll;
     document.getElementById('sr-show-all-btn').classList.toggle('on', showAll);
@@ -1221,19 +1222,23 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     renderDigestItems(allItems, sortMode, filterText, key, showAll);
   };
 
-  document.getElementById('sr-mark-seen-btn').onclick = async () => {
-    if (searchIdFilter) {
-      await fetch(`${WORKER}/mark-seen-urls`, {
+  document.getElementById('sr-mark-seen-btn').onclick = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    let res;
+    try {
+      res = await fetch(`${WORKER}/${searchIdFilter ? 'mark-seen-urls' : 'mark-seen'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
-        body: JSON.stringify({ key, urls: allItems.map(i => i.url) })
+        body: JSON.stringify(searchIdFilter ? { key, urls: allItems.map(i => i.url) } : { key })
       });
-    } else {
-      await fetch(`${WORKER}/mark-seen`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
-        body: JSON.stringify({ key })
-      });
+    } catch (err) {}
+    // Stay on the listings if the save didn't go through
+    if (!res || !res.ok) {
+      btn.disabled = false;
+      btn.textContent = 'Failed — try again';
+      setTimeout(() => { btn.textContent = 'Mark All Seen'; }, 1400);
+      return;
     }
 
     // Sync seen to counterpart Today key by URL overlap
@@ -1247,9 +1252,8 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
       });
     } catch(e) {}
 
-    allItems = allItems.map(item => ({ ...item, seen: true }));
-    updateDigestCount(allItems, showAll);
-    renderDigestItems(allItems, sortMode, filterText, key, showAll);
+    // Back to the main list, unless you already left this page while it was saving
+    if (btn.isConnected) await backToMain();
   };
 
   // Mark Seen: only the listings that have already scrolled past the top of the screen
