@@ -561,6 +561,8 @@ function ctAddToNameList(idx, btn) {
     ctRenderNameBar();
   }
   btn.textContent = 'In Name List ✓';
+  // Naming a scan means the card is here, so mark it In Hand too
+  if (!c.salePrice && !ctInHandCache[c.itemId]) ctToggleInHand(idx);
 }
 function ctRemoveFromNameList(itemId) {
   ctNameList = ctNameList.filter(id => id !== itemId);
