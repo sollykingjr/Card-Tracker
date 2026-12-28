@@ -174,6 +174,65 @@ function ctTargetPrice(cost, platform) {
   return null;
 }
 
+// Grade tile in the card modal: the real grade, or a tap-to-pick estimate for ungraded cards.
+const CT_EST_GRADES = [['10', '10'], ['9/10', '9/10'], ['9', '9'], ['8/9', '8/9'], ['8', '8'], ['7-', '7 or lower']];
+let ctEstCache = {};
+let ctEstLoad = null;
+
+function ctLoadEst() {
+  if (!ctEstLoad) ctEstLoad = fetch(`${WORKER_URL}/card-est-all`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => {
+      ctEstCache = { ...d, ...ctEstCache }; // picks made while loading win
+      if (ctOpenCardIdx !== null) ctRenderGrade(ctOpenCardIdx);
+    })
+    .catch(() => { ctEstLoad = null; }); // try again on the next open
+}
+
+function ctGradeHtml(idx) {
+  const c = cards[idx];
+  const tile = (label, body) => `<div class="scard" style="grid-column:1/-1;order:2"><div class="slbl">${label}</div>${body}</div>`;
+  const est = ctEstCache[c.itemId] || '';
+  if (c.grade) return tile('Grade', `<div class="sval">${c.grade}</div>`);
+  if (!c.itemId || (c.salePrice && !est)) return '';
+  if (c.salePrice) return tile('Estimated grade', `<div class="sval">${(CT_EST_GRADES.find(g => g[0] === est) || [est, est])[1]}</div>`);
+  return tile('Estimated grade', `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${CT_EST_GRADES.map(([v, label]) =>
+    `<button onclick="ctSetEst(${idx}, '${v}')" style="flex:1 0 auto;min-width:44px;height:36px;padding:0 10px;border:1px solid ${v === est ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:8px;background:${v === est ? 'var(--acc-bg)' : 'var(--surf2)'};color:${v === est ? 'var(--acc)' : 'var(--tx2)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${label}</button>`).join('')}</div>`);
+}
+
+// Fills the tile, including in the copy of the modal that "Back" restores
+function ctRenderGrade(idx) {
+  if (!cards[idx]) return;
+  const html = ctGradeHtml(idx);
+  const box = document.getElementById('ct-grade');
+  if (box) box.innerHTML = html;
+  _modalMainHtml = _modalMainHtml.replace(/<!--ct-grade-->[\s\S]*?<!--\/ct-grade-->/, () => `<!--ct-grade-->${html}<!--/ct-grade-->`);
+}
+
+// Tapping the selected grade again clears it.
+async function ctSetEst(idx, value) {
+  const c = cards[idx];
+  if (!c || !c.itemId) return;
+  const before = ctEstCache[c.itemId] || '';
+  const est = before === value ? '' : value;
+  const show = v => {
+    ctEstCache[c.itemId] = v;
+    if (ctOpenCardIdx !== null && cards[ctOpenCardIdx]?.itemId === c.itemId) ctRenderGrade(ctOpenCardIdx);
+  };
+  show(est);
+  try {
+    const r = await fetch(`${WORKER_URL}/card-est`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
+      body: JSON.stringify({ itemId: c.itemId, est })
+    });
+    if (!r.ok) throw new Error(r.status);
+  } catch (e) {
+    show(before);
+    alert("Couldn't save the estimated grade. Try again.");
+  }
+}
+
 function ctRenderInHand(idx) {
   const box = document.getElementById('ct-inhand');
   const c = cards[idx];
@@ -1109,6 +1168,7 @@ function ctOpenCard(idx) {
         }
         return `<div class="scard"><div class="slbl">Sale Date</div><div class="sval">—</div></div>`;
       })()}
+      <div id="ct-grade" style="display:contents"><!--ct-grade--><!--/ct-grade--></div>
       <div id="cc-slot" style="display:contents"><!--cc-slot--><!--/cc-slot--></div>
     </div>
     <div id="ct-tcg"></div>
@@ -1135,6 +1195,8 @@ function ctOpenCard(idx) {
   document.getElementById('mwrap').classList.add('on');
   ctRenderTags(idx);
   ctRenderInHand(idx);
+  ctRenderGrade(idx);
+  ctLoadEst();
   ctRenderListing(idx);
   if (typeof cardTcgModal === 'function') cardTcgModal(idx);
   if (typeof ccModal === 'function') ccModal(idx);

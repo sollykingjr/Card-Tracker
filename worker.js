@@ -10,7 +10,8 @@ import {
 import {
   handleScan, handleScanBatch, handleCardMetaAll, handleCardMetaPost, handleCardMetaInHandAll,
   handleComcPulledAll, handleComcPulledPost, handleComcPulledInvalidateScans,
-  handleCardImage
+  handleCardImage,
+  handleCardEstAll, handleCardEstPost
 } from './worker/cardmeta.js';
 import { handleDebugRawWatchlist } from './worker/debug.js';
 import { handleScanIndexVersion, handleScanIndexGet, handleScanIndexRebuild, handleScanIndexUpdate } from './worker/scan-index.js';
@@ -42,6 +43,7 @@ const PROTECTED_ROUTES = new Set([
   'POST:/tcg-pick',
   'POST:/scan-batch',
   'POST:/card-meta',
+  'POST:/card-est',
   'POST:/comc-pulled',
   'POST:/ebay-publish',
   'POST:/scan-index-rebuild',
@@ -156,6 +158,8 @@ export default {
     if (path === '/scan-batch' && request.method === 'POST') return handleScanBatch(request, env, cors);
     if (path === '/card-meta-all' && request.method === 'GET') return handleCardMetaAll(env, cors);
     if (path === '/card-meta' && request.method === 'POST') return handleCardMetaPost(request, env, cors);
+    if (path === '/card-est-all' && request.method === 'GET') return handleCardEstAll(env, cors);
+    if (path === '/card-est' && request.method === 'POST') return handleCardEstPost(request, env, cors);
     if (path === '/card-meta-inhand-all' && request.method === 'GET') return handleCardMetaInHandAll(env, cors);
     if (path === '/comc-pulled-all' && request.method === 'GET') return handleComcPulledAll(env, cors);
     if (path === '/comc-pulled' && request.method === 'POST') return handleComcPulledPost(request, env, cors);

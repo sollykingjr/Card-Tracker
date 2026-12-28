@@ -185,6 +185,53 @@ export async function handleCardMetaPost(request, env, cors) {
   }
 }
 
+// ── Estimated grade for ungraded cards ──────────────────────────────────────
+// Its own key, so tag / In Hand writes to card-meta: can't overwrite it.
+const EST_GRADES = ['10', '9/10', '9', '8/9', '8', '7-'];
+
+export async function handleCardEstAll(env, cors) {
+  try {
+    const result = {};
+    let cursor;
+    do {
+      const page = await env.CACHE.list({ prefix: 'card-est:', cursor });
+      for (const k of page.keys) {
+        if (k.metadata && k.metadata.est) result[k.name.slice('card-est:'.length)] = k.metadata.est;
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    return new Response(JSON.stringify(result), {
+      headers: { ...cors, 'Content-Type': 'application/json' }
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: e.message }), {
+      status: 500, headers: { ...cors, 'Content-Type': 'application/json' }
+    });
+  }
+}
+
+// Body {itemId, est}; an empty est clears it.
+export async function handleCardEstPost(request, env, cors) {
+  try {
+    const { itemId, est } = await request.json();
+    if (!itemId || (est && !EST_GRADES.includes(est))) {
+      return new Response(JSON.stringify({ error: 'bad itemId or est' }), {
+        status: 400, headers: { ...cors, 'Content-Type': 'application/json' }
+      });
+    }
+    const key = `card-est:${itemId}`;
+    if (est) await env.CACHE.put(key, est, { metadata: { est } });
+    else await env.CACHE.delete(key);
+    return new Response(JSON.stringify({ itemId, est: est || '' }), {
+      headers: { ...cors, 'Content-Type': 'application/json' }
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: e.message }), {
+      status: 500, headers: { ...cors, 'Content-Type': 'application/json' }
+    });
+  }
+}
+
 // ── [22e] handleComcPulledAll — bulk list of COMC items already pulled ──────
 export async function handleComcPulledAll(env, cors) {
   try {
