@@ -159,6 +159,17 @@ async function ctFetchInHand() {
 }
 
 
+// Refresh button: pick up tags and In Hand changes made elsewhere. A failed fetch keeps what's on screen.
+async function ctReloadMeta() {
+  const get = path => fetch(`${WORKER_URL}${path}`, { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null).catch(() => null);
+  const [tags, inHand] = await Promise.all([get('/card-meta-all'), get('/card-meta-inhand-all')]);
+  if (tags) ctTagCache = tags;
+  if (inHand) ctInHandCache = inHand;
+  if (section === 'home') ctTagBanner();
+  else if (section === 'cardtracker') ctRenderBody();
+}
+
 function ctIsInHand(c) {
   if (!c || !c.itemId) return false;
   if (c.salePrice) return false;

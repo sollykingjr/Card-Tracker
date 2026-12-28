@@ -141,6 +141,7 @@ document.getElementById('mwrap').addEventListener('click', e => {
   if (e.target === document.getElementById('mwrap')) document.getElementById('mwrap').classList.remove('on');
 });
 document.getElementById('rfab').addEventListener('click', () => {
+  ctReloadMeta();
   if (section === 'watchlist') {
     watchlistLoaded = false;
     loadWatchlist(true);
