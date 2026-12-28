@@ -1,3 +1,16 @@
+// ── Password managers ─────────────────────────────────────────────────────────
+// Nothing here is a login or payment field, but 1Password reads "card number"
+// as a credit card and offers to save it. Mark every field, including ones
+// rendered later, to be ignored.
+const ignore1Password = root => {
+  const sel = 'input, textarea';
+  if (root.matches?.(sel)) root.setAttribute('data-1p-ignore', '');
+  root.querySelectorAll?.(sel).forEach(el => el.setAttribute('data-1p-ignore', ''));
+};
+ignore1Password(document);
+new MutationObserver(muts => muts.forEach(m => m.addedNodes.forEach(ignore1Password)))
+  .observe(document.documentElement, { childList: true, subtree: true });
+
 // ── App state ─────────────────────────────────────────────────────────────────
 let section = 'prospects';
 let tab = 'all', brf = 'all', posf = 'all', q = '', sortBy = 'default';
