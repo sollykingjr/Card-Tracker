@@ -14,6 +14,7 @@ let ctFilterSets = [];           // OR within category
 let ctFilterSerial = false;      // checked = only serial-numbered
 let ctFilterGraded = false;      // checked = only graded
 let ctFilterInHand = false;      // checked = only in-hand
+let ctFilterUntagged = false;    // checked = only cards with no tags
 let ctFilterListed = 'all';      // 'all' | 'exclude' | 'only' (tagged Listed)
 let ctFilterPhoto = 'all';       // 'all' | 'none' (no photo) | 'needscan' (in hand, no scan of yours)
 let ctFilterTagsAny = [];        // OR within category (set by the Ready to List shortcut)
@@ -122,8 +123,14 @@ const CT_OVERRIDE_FIELD_MAP = {
   'Qty Manufactured': 'qtyManufactured', 'Purchased From': 'purchasedFrom', Grade: 'grade'
 };
 
-async function ctLoadTags() {
-  if (ctTagsLoaded) return;
+let ctTagsLoading = null;
+let ctInHandLoading = null;
+
+function ctLoadTags() {
+  return ctTagsLoading || (ctTagsLoading = ctFetchTags());
+}
+
+async function ctFetchTags() {
   ctTagsLoaded = true;
   try {
     const res = await fetch(`${WORKER_URL}/card-meta-all`);
@@ -135,8 +142,11 @@ async function ctLoadTags() {
   if (ctOpenCardIdx !== null) ctRenderTags(ctOpenCardIdx);
 }
 
-async function ctLoadInHand() {
-  if (ctInHandLoaded) return;
+function ctLoadInHand() {
+  return ctInHandLoading || (ctInHandLoading = ctFetchInHand());
+}
+
+async function ctFetchInHand() {
   ctInHandLoaded = true;
   try {
     const res = await fetch(`${WORKER_URL}/card-meta-inhand-all`);
@@ -652,6 +662,7 @@ function ctFiltersActiveCount() {
   let n = 0;
   if (ctFilterSold !== 'all') n++;
   if (ctFilterInHand) n++;
+  if (ctFilterUntagged) n++;
   if (ctFilterListed !== 'all') n++;
   if (ctFilterSerial) n++;
   if (ctFilterGraded) n++;
@@ -711,6 +722,10 @@ function ctFilterPanelHTML(scope) {
       <input type="checkbox" ${ctFilterGraded ? 'checked' : ''} onchange="ctToggleFilterGraded()" style="width:18px;height:18px;accent-color:var(--acc)">
       <span style="font-size:14px;color:var(--tx)">Graded</span>
     </label>
+    <label style="display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;border-top:1px solid var(--bdr)">
+      <input type="checkbox" ${ctFilterUntagged ? 'checked' : ''} onchange="ctToggleFilterUntagged()" style="width:18px;height:18px;accent-color:var(--acc)">
+      <span style="font-size:14px;color:var(--tx)">No Tags</span>
+    </label>
 
     ${ctPickerHTML('tags', scope)}
     ${ctPickerHTML('sports', scope)}
@@ -738,6 +753,7 @@ function ctCloseFilters() {
 function ctResetFilters() {
   ctFilterSold = 'all';
   ctFilterInHand = false;
+  ctFilterUntagged = false;
   ctFilterListed = 'all';
   ctFilterSerial = false;
   ctFilterGraded = false;
@@ -750,6 +766,32 @@ function ctResetFilters() {
   ctPage = 1;
   ctRenderFilterContent();
   ctRenderBody();
+}
+
+function ctToggleFilterUntagged() {
+  ctFilterUntagged = !ctFilterUntagged;
+  ctPage = 1;
+  ctRenderFilterContent();
+  ctRenderBody();
+}
+
+// Home page alert: cards you have in hand that haven't been tagged yet
+const ctNeedsTags = c => ctIsInHand(c) && !ctGetTags(c).length;
+
+function ctTagBanner() {
+  const box = document.getElementById('tags-banner');
+  if (!box) return;
+  // No tags at all means they haven't loaded, so show nothing rather than a wrong count
+  const n = Object.keys(ctTagCache).length ? cards.filter(ctNeedsTags).length : 0;
+  box.innerHTML = n ? `<button class="intake-banner" onclick="ctOpenUntagged()"><span>${n} card${n === 1 ? ' in hand has' : 's in hand have'} no tags</span><span class="intake-banner-go">Open ›</span></button>` : '';
+}
+
+function ctOpenUntagged() {
+  ctResetFilters();
+  ctFilterInHand = true;
+  ctFilterUntagged = true;
+  ctOpenSearch('');
+  setSection('cardtracker');
 }
 
 function ctToggleFilterInHand() {
@@ -1002,6 +1044,7 @@ function ctFilterCategoryMatch(c) {
   if (ctFilterSerial && !c.serialNo) return false;
   if (ctFilterGraded && !c.grade) return false;
   if (ctFilterInHand && !ctIsInHand(c)) return false;
+  if (ctFilterUntagged && ctGetTags(c).length) return false;
   if (ctFilterListed === 'exclude' && ctGetTags(c).includes('Listed')) return false;
   if (ctFilterListed === 'only' && !ctGetTags(c).includes('Listed')) return false;
 

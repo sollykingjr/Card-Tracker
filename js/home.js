@@ -21,6 +21,7 @@ function renderHome() {
         ${searchBarHTML('home', 'Search your collection...')}
         <div id="intake-banner"></div>
         <div id="tcg-banner"></div>
+        <div id="tags-banner"></div>
         <div id="prospect-banner"></div>
       </div>
       <div id="home-body"></div>
@@ -39,6 +40,7 @@ function renderHome() {
   if (typeof intakeRenderBanner === 'function') { intakeRenderBanner(); intakeRefreshCounts(); }
   if (typeof pibRenderBanner === 'function') { pibRenderBanner(); pibRefreshCounts(); }
   if (typeof cardTcgBanner === 'function') { cardTcgBanner(); cardTcgLoad().then(cardTcgBanner); }
+  if (typeof ctTagBanner === 'function') { ctTagBanner(); Promise.all([ctLoadTags(), ctLoadInHand()]).then(ctTagBanner); }
 }
 
 function homeRenderBody() {
