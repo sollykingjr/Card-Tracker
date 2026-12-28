@@ -1186,6 +1186,7 @@ function ctOpenCard(idx) {
     </div>
     <div class="mname">${c.fullCard || c.playerDisplay || '—'}</div>
     <div class="mitemid">${c.itemId || '—'}</div>
+    <div id="ct-scans" style="margin-bottom:12px"></div>
         <div class="sgrid">
       <div class="scard"><div class="slbl">Serial No</div><div class="sval">${c.serialNo || '—'}</div></div>
       <div class="scard"><div class="slbl">Purchase price</div><div class="sval">$${safeNum(c.purchasePrice).toFixed(2)}</div></div>
@@ -1232,7 +1233,6 @@ function ctOpenCard(idx) {
     <div id="ct-inhand" style="margin-top:12px"></div>
     <div id="ct-listing" style="margin-top:12px"></div>
     <div id="ct-tags" style="margin-top:14px"></div>
-    <div id="ct-scans" style="margin-top:14px"></div>
     <div id="ct-sale" style="margin-top:14px"></div>
   `;
   _modalMainHtml = ctModalHtml;
