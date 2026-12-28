@@ -3,7 +3,7 @@
 import { OTHER_GAMES } from './tcg-games.js';
 const BASE = 'https://tcgcsv.com/tcgplayer';
 export const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2, ...Object.fromEntries(OTHER_GAMES) };
-const ALWAYS = [68, 3, 85, 2]; // used by the watchlist and price checks; the rest only when you own a card
+const ALWAYS = [68, 3, 85, 2, 71, 63, 1]; // used by the watchlist and price checks (Magic last: it is the biggest); the rest only when you own a card
 export const NEED_KEY = 'tcg:need';
 // Games only owned cards use refresh weekly
 const RETRY = 6 * 3600000; // a failed build is not retried right away
@@ -80,7 +80,7 @@ export async function refreshTcgIndex(env) {
   return null;
 }
 
-// What an eBay title says about the card, or null when it isn't a raw One Piece / Pokemon / Yu-Gi-Oh card with a number.
+// What an eBay title says about the card, or null when it isn't a raw card game card (from the games below) with a number.
 export function parseTitle(title) {
   const t = String(title || '');
   if (/\b(psa|bgs|sgc|cgc|csg|hga|tag)\s*(\d|gem|pristine|black)/i.test(t)) return null;
@@ -95,6 +95,17 @@ export function parseTitle(title) {
     const code = t.match(/\b((?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,5}-(?:EN|E)?[A-Z]?\d{2,3})\b/i);
     return code && !japanese ? { game: 'yugioh', number: numberKey(CATS.yugioh, code[1]), total: '' } : null;
   }
+  if (/digimon/i.test(t)) {
+    const code = t.match(/\b((?:BT|EX|ST|RB|LM)\d{1,2}-\d{2,3}|P-\d{3})\b/i);
+    return code && !japanese ? { game: 'digimon', number: normalizeNumber(code[1]), total: '' } : null;
+  }
+  // Lorcana and Magic numbers repeat in every set, so the card's name has to be in the title too (findVersions)
+  const other = /lorcana/i.test(t) ? 'lorcana' : /\bmtg\b|magic:?\s*the\s*gathering/i.test(t) ? 'magic' : null;
+  if (other) {
+    const n = t.match(/\b(\d{1,3}[a-z]?)\s*\/\s*(\d{2,3})\b/i) || t.match(/#\s*(\d{1,4}[a-z]?)\b/i);
+    // Magic is listed by number alone, without the set's total
+    return n && !japanese ? { game: other, number: normalizeNumber(n[1]), total: other === 'lorcana' && n[2] ? normalizeNumber(n[2]) : '' } : null;
+  }
   if (!/pok[eé]mon/i.test(t)) return null;
   const game = japanese ? 'pokemonjp' : 'pokemon';
   const full = t.match(/\b([A-Z]{0,3}\d{1,3})\s*\/\s*([A-Z]{0,3}-?\d{1,3})\b/i);
@@ -105,10 +116,20 @@ export function parseTitle(title) {
 
 const clean = s => ` ${String(s).toLowerCase().replace(/pok[eé]mon/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
+const plainName = s => clean(String(s).replace(/['’]/g, ''));
+
 export function findVersions(index, card, title) {
   let hits = numberHits(index, CATS[card.game], card.number);
   if (card.total) hits = hits.filter(h => h[3] === card.total);
-  if (card.game.startsWith('pokemon')) { // other games' numbers already name the set
+  const byName = card.game === 'magic' || card.game === 'lorcana';
+  if (byName) { // the name without "(Showcase)" or a "- subtitle" must be in the title
+    const text = plainName(title);
+    hits = hits.filter(h => {
+      const name = plainName(h[1].replace(/\([^)]*\)|\[[^\]]*\]/g, '').split(' - ')[0]);
+      return name.trim() && text.includes(name);
+    });
+  }
+  if (byName || card.game.startsWith('pokemon')) { // other games' numbers already name the set
     const text = clean(title);
     const inTitle = hits.filter(h => {
       const name = clean(index.sets[h[2]][0].replace(/^[^:]{1,6}:\s*/, ''));
@@ -116,7 +137,7 @@ export function findVersions(index, card, title) {
       return (name.trim() && text.includes(name)) || (code.length > 2 && text.includes(clean(code)));
     });
     if (inTitle.length) hits = inTitle;
-    else if (!card.total) return []; // a bare "#12" without a set name could be anything
+    else if (!card.total && !byName) return []; // a bare "#12" without a set name could be anything
   }
   const out = [];
   for (const [productId, name, set, , prices] of hits) {

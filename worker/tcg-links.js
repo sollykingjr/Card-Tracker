@@ -25,8 +25,10 @@ export function collxCard(text) {
   const pokemon = /pok[eé]mon/i.test(d.category), onepiece = /one ?piece/i.test(d.category);
   const yugioh = /yu-?gi-?oh/i.test(d.category) && !d.japanese;
   const [number, total = ''] = d.number.slice(1).split('/');
+  const other = !d.japanese && (/lorcana/i.test(d.category) ? 'lorcana' : /digimon/i.test(d.category) ? 'digimon' : /magic|mtg/i.test(d.category) ? 'magic' : null);
   return { ...blank, site: 'CollX', line: `${d.set} ${d.number}`, name: d.name, japanese: d.japanese, graded: !!d.grade, web: d.price, price: d.price,
     ...((pokemon || onepiece) && { game: onepiece ? 'onepiece' : d.japanese ? 'pokemonjp' : 'pokemon',
       number: normalizeNumber(number), total: pokemon && total ? normalizeNumber(total) : '', shown: d.number.slice(1) }),
-    ...(yugioh && { game: 'yugioh', number: numberKey(CATS.yugioh, number), shown: d.number.slice(1) }) };
+    ...(yugioh && { game: 'yugioh', number: numberKey(CATS.yugioh, number), shown: d.number.slice(1) }),
+    ...(other && { game: other, number: normalizeNumber(number), total: other === 'lorcana' && total ? normalizeNumber(total) : '', shown: d.number.slice(1) }) };
 }
