@@ -1987,3 +1987,8 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .pick-empty { padding: 18px 12px; color: var(--tx3); font-size: 14px; }
 .pick-done { padding: 13px; border: 1px solid var(--acc-bdr); border-radius: 10px; background: var(--acc-bg); color: var(--acc); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
 .pick-open { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--bdr2); border-radius: 8px; background: var(--surf2); color: var(--tx2); font-size: 13px; font-weight: 600; text-align: left; font-family: inherit; cursor: pointer; }
+
+/* Card modal: Close stays pinned to the bottom while the card scrolls. */
+#mwrap .modal { padding-bottom: 0; }
+.mfoot { position: sticky; bottom: 0; z-index: 7; margin: 0 -18px; padding: 10px 18px calc(16px + env(safe-area-inset-bottom)); background: var(--bg2); border-top: 1px solid var(--bdr); }
+.mfoot .close-btn { margin: 0; }
