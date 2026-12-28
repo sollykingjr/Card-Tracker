@@ -11,7 +11,8 @@ const desc = c => [c.set_name, c.variation, c.version].filter(Boolean).join(' ')
 export function gameOf(c) {
   const sport = fold(c.sport).replace(/ /g, '') || 'x';
   const text = desc(c);
-  const japanese = /japanese|[\[(](sv\d+[a-z]?|m\d+[a-z]?)[\])]/i.test(text);
+  // [SV1] alone is English Scarlet & Violet; the Japanese codes are SV1S, SV1V, SV1a, SV2a...
+  const japanese = /japanese|[\[(](sv(?!1[\])])\d+[a-z]?|m\d+[a-z]?)[\])]/i.test(text);
   const other = /chinese|korean|german|french|italian|spanish/i.test(text);
   if (String(c.sport).match(/pok[eé]mon/i)) return other ? null : japanese ? 'pokemonjp' : 'pokemon';
   if (/onepiece/.test(sport)) return other || japanese ? null : 'onepiece';
@@ -52,7 +53,7 @@ function bySet(hits, index, text) {
 
 // {versions, sure}: sure means there is only one thing this card can be
 export function match(index, c, game) {
-  const [num, total] = String(c.card_no || '').replace(/\.\d+$/, '').split('/');
+  const [num, total] = String(c.card_no || '').trim().split(/\s+/)[0].replace(/\.\d+$/, '').split('/'); // "TG29 Full" is TG29
   if (!num) return { versions: [], sure: false };
   let hits = numberHits(index, CATS[game], numberKey(CATS[game], num));
   if (total) hits = narrow(hits, h => h[3] === numberKey(CATS[game], total));
@@ -171,14 +172,32 @@ export async function cardTcgAll(env) {
   return { linked, todo: [...todo.values()], loading: waiting.length, ids: cards.map(c => c.item_id) };
 }
 
-// All choices for one card, for "Change"
-export async function cardTcgOptions(env, itemId) {
+// Your own search: every word must appear in the card's name, number or set
+export function search(index, query) {
+  const words = fold(query).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const hits = [];
+  for (const [number, list] of Object.entries(index.cards)) {
+    const num = fold(number);
+    for (const h of list) {
+      const text = `${fold(h[1])} ${num} ${fold(index.sets[h[2]][0])} ${fold(index.sets[h[2]][1])}`;
+      if (words.every(w => text.includes(w))) hits.push(h);
+    }
+  }
+  // Shortest names first, so the plain card is ahead of its longer variants
+  hits.sort((a, b) => a[1].length - b[1].length);
+  return hits.flatMap(([id, , , , prices]) => (prices.length ? prices : [['']]).map(([type]) => `${id}|${type}`)).slice(0, 60);
+}
+
+// All choices for one card, for "Change" and for searching
+export async function cardTcgOptions(env, itemId, query) {
   const { cards, links } = await load(env);
   const c = cards.find(x => x.item_id === itemId);
   if (!c) return { versions: [] };
   const s = (await sources(env, [c.game]))[c.game];
   if (!s) return { versions: [], loading: true };
-  return { versions: (match(s.index, c, c.game).every || []).map(s.show).filter(Boolean), current: links.get(itemId)?.version_id || null };
+  const ids = query ? search(s.index, query.slice(0, 100)) : match(s.index, c, c.game).every || [];
+  return { versions: ids.map(s.show).filter(Boolean), current: links.get(itemId)?.version_id || null };
 }
 
 // Saves your pick for this card and every identical copy that matched it until now

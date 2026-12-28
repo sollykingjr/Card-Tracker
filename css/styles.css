@@ -1971,6 +1971,10 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .tcg-group { margin: 10px 0 16px; }
 .tcg-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .tcg-pick:disabled { opacity: .35; }
+.tcg-find { display: flex; gap: 8px; margin: 8px 0 0; }
+.tcg-find input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--bdr2); border-radius: 8px; background: var(--surf2); color: var(--tx); font-size: 16px; font-family: inherit; }
+.tcg-more { margin: 6px 0; font-size: 12px; color: var(--tx2); }
+.tcg-more summary { cursor: pointer; }
 .tcg-open { background: none; border: 0; padding: 0; font: inherit; color: var(--acc); text-align: left; cursor: pointer; }
 .tcg-back { margin: 0 0 8px; }
 

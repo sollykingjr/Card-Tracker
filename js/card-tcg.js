@@ -41,6 +41,32 @@ const cardTcgRows = (versions, key, current) => versions.map(v => `
     <button class="tcg-pick" data-card="${tcgEsc(key)}" data-pick="${tcgEsc(v.id)}"${v.id === current ? ' disabled' : ''}>✓</button>
   </div>`).join('');
 
+// Your own search, for a card that wasn't found or isn't in the choices
+const cardTcgFindBox = (itemId, name) => `<div class="tcg-find">
+  <input type="search" value="${tcgEsc(name || '')}" placeholder="Name, number or set" autocomplete="off">
+  <button class="tcg-toggle" data-find="${tcgEsc(itemId)}">Search</button>
+</div><div class="tcg-list"></div>`;
+const cardTcgName = itemId => cards.find(c => c.itemId === itemId)?.playerDisplay || '';
+
+async function cardTcgFind(btn) {
+  const query = btn.previousElementSibling.value.trim();
+  const list = btn.parentElement.nextElementSibling;
+  if (!query) return;
+  btn.disabled = true;
+  try {
+    const d = await cardTcgApi(`?item_id=${encodeURIComponent(btn.dataset.find)}&q=${encodeURIComponent(query)}`);
+    list.innerHTML = d.versions.length ? cardTcgRows(d.versions, btn.dataset.find, d.current)
+      : `<div class="tcg-line">${d.loading ? 'Prices are still loading. Try again later.' : 'No results. Try fewer words.'}</div>`;
+  } catch (err) {
+    alert('Could not search. Try again.');
+  }
+  btn.disabled = false;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.closest('.tcg-find')) e.target.nextElementSibling.click();
+});
+
 // The connect screen, in the card modal's window
 function cardTcgReview() {
   ctOpenCardIdx = null;
@@ -49,6 +75,7 @@ function cardTcgReview() {
     ? todo.map(t => `<div class="tcg-group">
         <div class="tcg-title"><button class="tcg-open" data-open-card="${tcgEsc(t.itemIds[0])}">${tcgEsc(t.title)}</button>${t.itemIds.length > 1 ? ` <b>×${t.itemIds.length}</b>` : ''}</div>
         ${cardTcgRows(t.versions, t.itemIds[0])}
+        <details class="tcg-more"><summary>Search instead</summary>${cardTcgFindBox(t.itemIds[0], cardTcgName(t.itemIds[0]))}</details>
         <button class="tcg-toggle" data-card="${tcgEsc(t.itemIds[0])}" data-pick="none">None of these</button>
       </div>`).join('')
     : '<div class="tcg-line">All matched.</div>');
@@ -102,6 +129,7 @@ function cardTcgModal(idx) {
       </div>`;
     } else if (todo) {
       html = `<div class="tcg-group"><div class="tcg-title">Which card is this?</div><div class="tcg-list">${cardTcgRows(todo.versions, c.itemId)}</div>
+        <details class="tcg-more"><summary>Search instead</summary>${cardTcgFindBox(c.itemId, c.playerDisplay)}</details>
         <button class="tcg-toggle" data-card="${tcgEsc(c.itemId)}" data-pick="none">None of these</button></div>`;
     } else if (cardTcg) {
       html = `<div class="tcg-line">No TCG price match <button class="tcg-toggle" data-change="${idx}">Choose</button></div>`;
@@ -122,14 +150,18 @@ document.addEventListener('click', async e => {
       const d = await cardTcgApi(`?item_id=${encodeURIComponent(c.itemId)}`);
       const box = document.getElementById('ct-tcg');
       if (box) box.innerHTML = `<div class="tcg-group">${d.versions.length
-        ? cardTcgRows(d.versions, c.itemId, d.current) + `<button class="tcg-toggle" data-card="${tcgEsc(c.itemId)}" data-pick="none">None of these</button>`
-        : `<div class="tcg-line">${d.loading ? 'Prices are still loading. Try again later.' : 'Nothing found on TCGplayer for this number.'}</div>`}</div>`;
+        ? `<div class="tcg-list">${cardTcgRows(d.versions, c.itemId, d.current)}</div>`
+        : `<div class="tcg-line">${d.loading ? 'Prices are still loading. Try again later.' : 'Nothing found for this number. Search below.'}</div>`}
+        ${cardTcgFindBox(c.itemId, c.playerDisplay)}
+        ${d.versions.length ? `<button class="tcg-toggle" data-card="${tcgEsc(c.itemId)}" data-pick="none">None of these</button>` : ''}</div>`;
     } catch (err) {
       change.disabled = false;
       alert('Could not load the choices. Try again.');
     }
     return;
   }
+  const find = e.target.closest('button[data-find]');
+  if (find) return cardTcgFind(find);
   const open = e.target.closest('button[data-open-card]');
   if (open) return cardTcgOpenCard(open.dataset.openCard);
   if (e.target.closest('button[data-back]')) {

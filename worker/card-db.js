@@ -831,7 +831,7 @@ export async function handleCardDb(request, env, cors) {
       case '/card-gifted': return out(await giftedCards(env));
       case '/card-tcg': {
         if (request.method === 'POST') { const b = await body(); return out(await cardTcgPick(env, String(b.itemId || ''), b.versionId)); }
-        return out(q('item_id') ? await cardTcgOptions(env, q('item_id')) : await cardTcgAll(env));
+        return out(q('item_id') ? await cardTcgOptions(env, q('item_id'), q('q')) : await cardTcgAll(env));
       }
       case '/card-centering': {
         if (request.method === 'POST') { const b = await body(); return out(await saveCentering(env, String(b.itemId || ''), b.data)); }
