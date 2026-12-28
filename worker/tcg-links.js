@@ -1,6 +1,6 @@
 // ── TCG Price from an eBay or CollX link: builds the same card the price popup reads from a COMC page ──
 import { ebayItemId, ebayItem, collxDetails } from './card-links.js';
-import { parseTitle, normalizeNumber } from './tcg.js';
+import { parseTitle, normalizeNumber, numberKey, CATS } from './tcg.js';
 
 const blank = { line: '', name: '', japanese: false, game: null, number: '', total: '', shown: '', web: null, price: null, graded: false, auction: false };
 
@@ -23,8 +23,10 @@ export function collxCard(text) {
   const d = collxDetails(text);
   if (!d) return null;
   const pokemon = /pok[eé]mon/i.test(d.category), onepiece = /one ?piece/i.test(d.category);
+  const yugioh = /yu-?gi-?oh/i.test(d.category) && !d.japanese;
   const [number, total = ''] = d.number.slice(1).split('/');
   return { ...blank, site: 'CollX', line: `${d.set} ${d.number}`, name: d.name, japanese: d.japanese, graded: !!d.grade, web: d.price, price: d.price,
     ...((pokemon || onepiece) && { game: onepiece ? 'onepiece' : d.japanese ? 'pokemonjp' : 'pokemon',
-      number: normalizeNumber(number), total: pokemon && total ? normalizeNumber(total) : '', shown: d.number.slice(1) }) };
+      number: normalizeNumber(number), total: pokemon && total ? normalizeNumber(total) : '', shown: d.number.slice(1) }),
+    ...(yugioh && { game: 'yugioh', number: numberKey(CATS.yugioh, number), shown: d.number.slice(1) }) };
 }

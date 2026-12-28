@@ -1,11 +1,11 @@
 // ── Price check for the iPhone Shortcut: COMC item page text in, a popup page out ──
 // The phone reads the COMC page itself; this only parses the text and looks up stored TCGplayer prices.
-import { findVersions, normalizeNumber } from './tcg.js';
+import { findVersions, normalizeNumber, numberKey } from './tcg.js';
 import { cardKey, getPicks } from './comc-picks.js';
 import { linkSource } from './card-links.js';
 import { ebayCard, collxCard } from './tcg-links.js';
 
-const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85 };
+const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2 };
 const money = n => n == null ? 'n/a' : `$${Number(n).toFixed(2)}`;
 const clean = s => ` ${String(s).toLowerCase().replace(/pok[eé]mon/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
@@ -18,16 +18,17 @@ export function parseComcPage(text) {
   const at = lines.findIndex(l => /^\d{4}\b.*#\S+/.test(l));
   if (at < 0) return null;
   const line = lines[at], name = lines[at + 1] || '';
-  const game = /One Piece/i.test(line) ? 'onepiece' : /Pok[eé]mon/i.test(line) ? 'pokemon' : null;
+  const game = /One Piece/i.test(line) ? 'onepiece' : /Pok[eé]mon/i.test(line) ? 'pokemon' : /Yu-?Gi-?Oh/i.test(line) ? 'yugioh' : null;
   const japanese = /- Japanese/i.test(line);
-  const m = game && line.match(game === 'onepiece' ? /#((?:OP|ST|EB|PRB)\d{2}-\d{3}|P-\d{3})/i : /#([A-Z]{0,4}\d+)/i);
+  const numbers = { onepiece: /#((?:OP|ST|EB|PRB)\d{2}-\d{3}|P-\d{3})/i, pokemon: /#([A-Z]{0,4}\d+)/i, yugioh: /#([A-Z0-9]{2,5}-[A-Z]{0,3}\d{2,3})/i };
+  const m = game && line.match(numbers[game]);
   const price = lines.slice(at + 1, at + 8).map(l => l.match(/\$([\d,]+\.\d{2})/)?.[1]).find(Boolean);
   const web = price ? Number(price.replace(/,/g, '')) : null;
   const auction = /current bid|place bid/i.test(text);
   return {
     line, name, japanese,
-    game: game === 'pokemon' && japanese ? 'pokemonjp' : game,
-    number: m ? normalizeNumber(m[1]) : '',
+    game: game === 'pokemon' && japanese ? 'pokemonjp' : game === 'yugioh' && japanese ? null : game,
+    number: !m ? '' : game === 'yugioh' ? numberKey(CATS.yugioh, m[1]) : normalizeNumber(m[1]),
     shown: m ? m[1].toUpperCase() : '',
     web,
     price: web == null || auction ? web : signedIn(web),
@@ -127,11 +128,11 @@ document.addEventListener('click', async e => {
 
 // Versions for a card, plus the one already confirmed. {error} when there is nothing to show.
 async function lookup(env, card) {
-  if (!card.game || !card.number) return { error: 'Prices are only available for Pokemon and One Piece cards with a number.' };
+  if (!card.game || !card.number) return { error: 'Prices are only available for Pokemon, One Piece and Yu-Gi-Oh cards with a number.' };
   const index = await env.CACHE.get(`tcg:idx:${CATS[card.game]}`, 'json');
   if (!index) return { error: 'TCG prices are still loading. Try again later.' };
   let versions = findVersions(index, { game: card.game, number: card.number, total: card.total || '' }, card.line);
-  if (card.game !== 'onepiece') versions = narrowSets(versions, index, card.line);
+  if (card.game.startsWith('pokemon')) versions = narrowSets(versions, index, card.line);
   if (!versions.length) return { error: `No TCGplayer match for #${card.shown}.` };
   const history = await env.CACHE.get(`tcg:hist:${CATS[card.game]}`, 'json');
   for (const v of versions) v.was = history?.prices[v.id] || [null, null];

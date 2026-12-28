@@ -1,7 +1,7 @@
 // ── Links owned trading card game cards to their TCGplayer product ──
 // Only the link is stored (table card_tcg, written when it is first made or changed).
 // Prices are read from the stored indexes each time, so price updates cost no database writes.
-import { numberKey, CATS, NEED_KEY } from './tcg.js';
+import { numberKey, numberHits, CATS, NEED_KEY } from './tcg.js';
 import { OTHER_GAMES } from './tcg-games.js';
 
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -54,7 +54,7 @@ function bySet(hits, index, text) {
 export function match(index, c, game) {
   const [num, total] = String(c.card_no || '').replace(/\.\d+$/, '').split('/');
   if (!num) return { versions: [], sure: false };
-  let hits = index.cards[numberKey(CATS[game], num)] || [];
+  let hits = numberHits(index, CATS[game], numberKey(CATS[game], num));
   if (total) hits = narrow(hits, h => h[3] === numberKey(CATS[game], total));
   const text = desc(c);
   const named = byName(hits, c.player_name);

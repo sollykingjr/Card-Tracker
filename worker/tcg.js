@@ -3,7 +3,7 @@
 import { OTHER_GAMES } from './tcg-games.js';
 const BASE = 'https://tcgcsv.com/tcgplayer';
 export const CATS = { onepiece: 68, pokemon: 3, pokemonjp: 85, yugioh: 2, ...Object.fromEntries(OTHER_GAMES) };
-const ALWAYS = [68, 3, 85]; // used by the watchlist and COMC; the rest only when you own a card
+const ALWAYS = [68, 3, 85, 2]; // used by the watchlist and price checks; the rest only when you own a card
 export const NEED_KEY = 'tcg:need';
 // Games only owned cards use refresh weekly
 const RETRY = 6 * 3600000; // a failed build is not retried right away
@@ -20,6 +20,13 @@ export const normalizeNumber = n =>
 
 // Yu-Gi-Oh numbers are written with or without the language code (LOB-EN001 / LOB-001)
 export const numberKey = (cat, n) => (cat === 2 ? normalizeNumber(n).replace(/-(EN|E)(?=\d)/, '-') : normalizeNumber(n));
+
+// Index entries for a number. Yu-Gi-Oh: "LOB-001" and "LOB-EN001" are stored as LOB-001 and LOB-1, so look under both.
+export function numberHits(index, cat, key) {
+  const m = cat === 2 && key.match(/^(.*-[A-Z]*?)0*(\d+)$/);
+  const keys = m ? new Set([key, m[1] + Number(m[2]), m[1] + m[2].padStart(3, '0')]) : [key];
+  return [...keys].flatMap(k => index.cards[k] || []);
+}
 
 async function getResults(path) {
   await new Promise(r => setTimeout(r, 110)); // TCGCSV asks for ~100ms between requests
@@ -73,7 +80,7 @@ export async function refreshTcgIndex(env) {
   return null;
 }
 
-// What an eBay title says about the card, or null when it isn't a raw One Piece / Pokemon card with a number.
+// What an eBay title says about the card, or null when it isn't a raw One Piece / Pokemon / Yu-Gi-Oh card with a number.
 export function parseTitle(title) {
   const t = String(title || '');
   if (/\b(psa|bgs|sgc|cgc|csg|hga|tag)\s*(\d|gem|pristine|black)/i.test(t)) return null;
@@ -82,6 +89,11 @@ export function parseTitle(title) {
   if (op && (/one\s*piece/i.test(t) || !/^P-/i.test(op[1]))) {
     // No Japanese One Piece prices exist in the data, so don't show English ones as if they were
     return japanese ? null : { game: 'onepiece', number: normalizeNumber(op[1]), total: '' };
+  }
+  if (/yu[\s-]*gi[\s-]*oh/i.test(t)) {
+    // Set code and number: SDY-006, LOB-EN001. Only English prices exist in the data.
+    const code = t.match(/\b((?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,5}-(?:EN|E)?[A-Z]?\d{2,3})\b/i);
+    return code && !japanese ? { game: 'yugioh', number: numberKey(CATS.yugioh, code[1]), total: '' } : null;
   }
   if (!/pok[eé]mon/i.test(t)) return null;
   const game = japanese ? 'pokemonjp' : 'pokemon';
@@ -94,9 +106,9 @@ export function parseTitle(title) {
 const clean = s => ` ${String(s).toLowerCase().replace(/pok[eé]mon/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
 export function findVersions(index, card, title) {
-  let hits = index.cards[card.number] || [];
+  let hits = numberHits(index, CATS[card.game], card.number);
   if (card.total) hits = hits.filter(h => h[3] === card.total);
-  if (card.game !== 'onepiece') {
+  if (card.game.startsWith('pokemon')) { // other games' numbers already name the set
     const text = clean(title);
     const inTitle = hits.filter(h => {
       const name = clean(index.sets[h[2]][0].replace(/^[^:]{1,6}:\s*/, ''));

@@ -15,7 +15,7 @@ const wrangler = (...args) => execFileSync(process.env.WRANGLER || 'npx',
 // Pokemon and One Piece always; other games once you own a card from one (the app records which)
 let need = [];
 try { need = JSON.parse(wrangler('get', 'tcg:need', '--text')) || []; } catch { /* none recorded yet */ }
-const CATS = [...new Set([68, 3, 85, ...need])];
+const CATS = [...new Set([68, 3, 85, 2, ...need])];
 
 function put(key, data, ttlDays) {
   const file = path.join(dir, 'value.json');
