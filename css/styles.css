@@ -231,6 +231,7 @@ body {
 .qs-dropdown.on { display: block; }
 @media (max-width: 767px) {
   .si input { height: 52px; font-size: 17px; }
+  .si > button { top: 12px; }
   .qs-dropdown { top: 56px; }
 }
 .qs-dd-item { padding: 11px 14px; cursor: pointer; border-bottom: 1px solid var(--bdr); }
