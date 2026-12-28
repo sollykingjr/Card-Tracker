@@ -1993,3 +1993,4 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .mfoot { position: sticky; bottom: 0; z-index: 7; margin: 0 -18px; padding: 10px 18px 16px; background: var(--bg2); border-top: 1px solid var(--bdr); }
 .mfoot .close-btn { margin: 0; }
 @media (max-width: 767px) { .mfoot { padding-bottom: calc(34px + env(safe-area-inset-bottom)); } }
+@media (max-width: 767px) { #mwrap .modal { max-height: calc(100% - 10px - env(safe-area-inset-top)); } }
