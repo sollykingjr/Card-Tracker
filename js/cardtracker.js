@@ -315,7 +315,7 @@ function ctRenderTags(idx) {
            </div>`
       ).join('') : '<div style="font-size:11px;color:var(--tx3)">No tags yet</div>'}
     </div>
-    ${c.itemId ? `
+    ${c.itemId && isPhone() ? `<button class="pick-open" onclick="ctOpenTagPicker(${idx})">+ Add a tag</button>` : c.itemId ? `
       <div style="display:flex;gap:6px">
         <div style="position:relative;flex:1">
           <input id="ct-tag-input" placeholder="Add a tag..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:12px;font-family:inherit" oninput="ctFilterTagSuggestions(${idx})" onfocus="ctFilterTagSuggestions(${idx})" onkeydown="if(event.key==='Enter'){event.preventDefault();ctAddTag(${idx})}">
@@ -371,72 +371,45 @@ function ctSelectTagSuggestion(idx, tag) {
   ctAddTag(idx);
 }
 
-function ctAllTags() {
-  const set = new Set();
-  Object.values(ctTagCache).forEach(tags => (tags || []).forEach(t => set.add(t)));
-  return [...set].sort((a, b) => a.localeCompare(b));
-}
-
-function ctHideTagDropdown() {
-  const dd = document.getElementById('ct-tag-dropdown');
-  if (dd) { dd.style.display = 'none'; dd.innerHTML = ''; }
-}
-
-function ctFilterTagSuggestions(idx) {
-  const input = document.getElementById('ct-tag-input');
-  const dd = document.getElementById('ct-tag-dropdown');
+function ctOpenTagPicker(idx) {
   const c = cards[idx];
-  if (!input || !dd || !c) return;
-  const raw = input.value.trim();
-  const val = raw.toLowerCase();
-
-  const already = new Set((ctTagCache[c.itemId] || []).map(t => t.toLowerCase()));
-  const available = ctAllTags().filter(t => !already.has(t.toLowerCase()));
-  const matches = val ? available.filter(t => foldText(t).includes(foldText(val))) : available;
-  const exactExists = available.some(t => t.toLowerCase() === val);
-
-  let html = matches.map(t => `
-    <div onclick="ctSelectTagSuggestion(${idx}, '${t.replace(/'/g,"\\'")}')" style="padding:8px 10px;cursor:pointer;font-size:12px;color:var(--tx)">${t}</div>
-  `).join('');
-
-  if (val && !exactExists) {
-    html += `<div onclick="ctSelectTagSuggestion(${idx}, '${raw.replace(/'/g,"\\'")}')" style="padding:8px 10px;cursor:pointer;font-size:12px;color:var(--acc);border-top:${matches.length ? '1px solid var(--bdr)' : 'none'}">+ Create "${raw}"</div>`;
-  }
-
-  if (!html) { ctHideTagDropdown(); return; }
-  dd.innerHTML = html;
-  dd.style.display = 'block';
+  if (!c || !c.itemId) return;
+  openPicker({
+    title: 'Tags',
+    allowCreate: true,
+    options: () => ctAllTags().filter(t => t !== 'Sold'),
+    selected: () => (ctTagCache[c.itemId] || []).filter(t => t !== 'Sold'),
+    toggle: t => (ctTagCache[c.itemId] || []).includes(t) ? ctRemoveTag(idx, t) : ctAddTag(idx, t)
+  });
 }
 
-function ctSelectTagSuggestion(idx, tag) {
-  const input = document.getElementById('ct-tag-input');
-  if (input) input.value = tag;
-  ctHideTagDropdown();
-  ctAddTag(idx);
+// Saves run one at a time, so quick taps in the picker can't land out of order.
+let ctTagSaveChain = Promise.resolve();
+function ctSaveTags(itemId, tags) {
+  ctTagSaveChain = ctTagSaveChain.then(() => fetch(`${WORKER_URL}/card-meta`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
+    body: JSON.stringify({ itemId, tags })
+  })).catch(() => {});
+  return ctTagSaveChain;
 }
 
-async function ctAddTag(idx) {
+async function ctAddTag(idx, picked) {
   const c = cards[idx];
   if (!c || !c.itemId) return;
   const input = document.getElementById('ct-tag-input');
-  const val = (input?.value || '').trim();
+  const val = (picked ?? input?.value ?? '').trim();
   if (!val) return;
   const current = ctTagCache[c.itemId] || [];
   if (current.some(t => t.toLowerCase() === val.toLowerCase())) {
-    input.value = '';
+    if (input) input.value = '';
     ctHideTagDropdown();
     return;
   }
   const updated = [...current, val];
   ctTagCache[c.itemId] = updated;
   ctRenderTags(idx);
-  try {
-    await fetch(`${WORKER_URL}/card-meta`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
-      body: JSON.stringify({ itemId: c.itemId, tags: updated })
-    });
-  } catch (e) {}
+  await ctSaveTags(c.itemId, updated);
 }
 
 async function ctRemoveTag(idx, tag) {
@@ -446,13 +419,7 @@ async function ctRemoveTag(idx, tag) {
   const updated = current.filter(t => t !== tag);
   ctTagCache[c.itemId] = updated;
   ctRenderTags(idx);
-  try {
-    await fetch(`${WORKER_URL}/card-meta`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
-      body: JSON.stringify({ itemId: c.itemId, tags: updated })
-    });
-  } catch (e) {}
+  await ctSaveTags(c.itemId, updated);
 }
 
 // ── Photo index ── one list of every card's front/back Drive photo, kept on this device.
@@ -873,6 +840,16 @@ function ctPickerSelect(key, value) {
   ctPickerToggle(key, value);
 }
 
+function ctOpenFilterPicker(key) {
+  const p = CT_FILTER_PICKERS[key];
+  openPicker({
+    title: p.label,
+    options: p.getOptions,
+    selected: p.getSelected,
+    toggle: v => ctPickerToggle(key, v)
+  });
+}
+
 function ctPickerFilterSuggestions(key, scope) {
   const input = document.getElementById(`ct-picker-input-${scope}-${key}`);
   const dd = document.getElementById(`ct-picker-dropdown-${scope}-${key}`);
@@ -907,10 +884,10 @@ function ctPickerHTML(key, scope) {
         </div>
       `).join('')}
     </div>
-    <div style="position:relative">
+    ${isPhone() ? `<button class="pick-open" onclick="ctOpenFilterPicker('${key}')">Choose ${p.label.toLowerCase()}…</button>` : `<div style="position:relative">
       <input id="ct-picker-input-${scope}-${key}" placeholder="Search ${p.label.toLowerCase()}..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:12px;font-family:inherit" oninput="ctPickerFilterSuggestions('${key}','${scope}')" onfocus="ctPickerFilterSuggestions('${key}','${scope}')">
       <div id="ct-picker-dropdown-${scope}-${key}" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;max-height:160px;overflow-y:auto;z-index:60;box-shadow:var(--shadow-lg)"></div>
-    </div>
+    </div>`}
   `;
 }
 

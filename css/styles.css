@@ -1968,3 +1968,17 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .tcg-pick:disabled { opacity: .35; }
 .tcg-open { background: none; border: 0; padding: 0; font: inherit; color: var(--acc); text-align: left; cursor: pointer; }
 .tcg-back { margin: 0 0 8px; }
+
+/* ── Phone picker (js/picker.js) ── */
+.pick-wrap { position: fixed; top: 0; left: 0; right: 0; height: 100%; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0,0,0,.6); }
+.pick-box { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; max-height: 100%; padding: 16px; box-sizing: border-box; background: var(--bg2); border: 1px solid var(--bdr2); border-radius: 18px; box-shadow: var(--shadow-lg); }
+.pick-title { font-size: 17px; font-weight: 700; color: var(--tx); }
+.pick-search { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--bdr2); border-radius: 10px; background: var(--surf2); color: var(--tx); font-size: 16px; font-family: inherit; }
+.pick-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 10px 12px; border: none; border-bottom: 1px solid var(--bdr); background: none; color: var(--tx); font-size: 16px; font-weight: 600; text-align: left; font-family: inherit; cursor: pointer; }
+.pick-row.on { background: var(--acc-bg); color: var(--acc); }
+.pick-row.on::after { content: '✓'; font-size: 18px; }
+.pick-row.create { color: var(--acc); }
+.pick-empty { padding: 18px 12px; color: var(--tx3); font-size: 14px; }
+.pick-done { padding: 13px; border: 1px solid var(--acc-bdr); border-radius: 10px; background: var(--acc-bg); color: var(--acc); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.pick-open { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--bdr2); border-radius: 8px; background: var(--surf2); color: var(--tx2); font-size: 13px; font-weight: 600; text-align: left; font-family: inherit; cursor: pointer; }
