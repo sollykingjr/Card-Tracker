@@ -1192,6 +1192,7 @@ function ctOpenCard(idx) {
       <div class="ct-menu-item" onclick="ctShowEditMetadata(${idx})">Edit Metadata</div>
       <div id="cc-menu"><!--cc-menu--><!--/cc-menu--></div>
       ${CARD_DB_URL && safeNum(c.salePrice) > 0 ? `<div class="ct-menu-item" onclick="ctShowRefund(${idx})">Refund / cancel sale</div>` : ''}
+      ${CARD_DB_URL && !c.salePrice ? `<div class="ct-menu-item" onclick="ctMarkGift(${idx})">Mark as gift</div>` : ''}
       <div class="ct-menu-item" onclick="ebayOpenListingForm('${(c.itemId||'').replace(/'/g,"\\'")}')">List on eBay</div>
       ${ctGetTags(c).includes('Listed') ? `<div class="ct-menu-item" onclick="emlOpenForCard('${(c.itemId||'').replace(/'/g,"\\'")}')">Edit eBay listing</div>` : ''}
     </div>
@@ -1370,6 +1371,28 @@ async function ctDoRefund(idx, type) {
     await ctReloadAndReopen(c.itemId);
   } catch (e) {
     if (status) status.textContent = e.message || "Couldn't update. Try again.";
+  }
+}
+
+async function ctMarkGift(idx) {
+  const menu = document.getElementById('ct-menu');
+  if (menu) menu.classList.remove('on');
+  const c = cards[idx];
+  if (!c) return;
+  if (ctGetTags(c).includes('Listed')) { alert('This card is listed on eBay. End the listing first.'); return; }
+  if (!confirm('Mark as gift? It leaves your collection and totals. You can undo this from Intake.')) return;
+  try {
+    const res = await fetch(`${CARD_DB_URL}/card-gift`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
+      body: JSON.stringify({ item_id: c.itemId })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    document.getElementById('mwrap').classList.remove('on');
+    await loadCardData();
+  } catch (e) {
+    alert(e.message || "Couldn't update. Try again.");
   }
 }
 

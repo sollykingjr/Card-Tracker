@@ -69,7 +69,7 @@ function intakeClose() {
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 async function intakeRender() {
-  const [pending, review] = await Promise.all([intakeGet('/pending'), intakeGet('/sale-review')]);
+  const [pending, review, gifted] = await Promise.all([intakeGet('/pending'), intakeGet('/sale-review'), intakeGet('/card-gifted').catch(() => ({}))]);
   intakeCounts = { pending: pending.pending || 0, review: review.open || 0 };
   intakeRenderBanner();
   const sportOpts = intakeSports.map(s => `<option>${inEsc(s)}</option>`).join('');
@@ -117,6 +117,16 @@ async function intakeRender() {
       <div class="intake-row"><button class="intake-btn primary" id="in-m-btn" disabled onclick="intakeManualSave()">Add card</button></div>
       <div id="in-m-done"></div>
     </details>
+
+    ${(gifted.rows || []).length ? `
+      <details class="intake-section">
+        <summary class="srow-t">Gifted cards · ${gifted.rows.length}</summary>
+        ${gifted.rows.map((r, i) => `
+          <div class="intake-card" id="in-g-${i}">
+            <div class="intake-name">${inEsc(r.name)}</div>
+            <div class="intake-row"><button class="intake-btn" onclick="intakeUngift('${inEsc(r.item_id)}', ${i})">Undo</button></div>
+          </div>`).join('')}
+      </details>` : ''}
 
     <details class="intake-section">
       <summary class="srow-t">Upload COMC file</summary>
@@ -188,6 +198,14 @@ async function intakeDismiss(orderId, sku, i) {
   if (d.error) return;
   document.getElementById('in-r-' + i).innerHTML = '<div class="intake-meta">Dismissed</div>';
   intakeAfterChange(false);
+}
+
+// ── Gifted cards ──────────────────────────────────────────────────────────────
+async function intakeUngift(itemId, i) {
+  const d = await intakePost('/card-gift', { item_id: itemId, undo: true });
+  if (d.error) { alert(d.error); return; }
+  document.getElementById('in-g-' + i).innerHTML = '<div class="intake-meta">Back in your collection</div>';
+  intakeAfterChange();
 }
 
 // ── Manual add ────────────────────────────────────────────────────────────────

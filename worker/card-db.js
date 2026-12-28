@@ -448,6 +448,25 @@ async function refundCard(env, itemId, type) {
   return { itemId, action: type, previousSale: before };
 }
 
+// ── GIFTED CARDS ──────────────────────────────────────────────────────────────
+// A gifted card stays in the database (undoable, never re-imported) but is left out of the app feed and the Final backup tab.
+async function giftCard(env, itemId, undo) {
+  const card = await env.DB.prepare(`SELECT status, date_sold FROM cards WHERE item_id = ?`).bind(itemId).first();
+  if (!card) throw new Error('card not found');
+  const from = undo ? 'gifted' : 'owned', to = undo ? 'owned' : 'gifted';
+  if (card.status !== from || card.date_sold) throw new Error(`card is ${card.date_sold ? 'sold' : card.status}, not ${from}`);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE cards SET status = ?, updated_at = datetime('now') WHERE item_id = ?`).bind(to, itemId),
+    env.DB.prepare(`INSERT INTO card_events (item_id, event, details) VALUES (?, ?, ?)`).bind(itemId, undo ? 'gift_undo' : 'gift', JSON.stringify({ from }))
+  ]);
+  return { ok: true, itemId, status: to };
+}
+
+async function giftedCards(env) {
+  const { results } = await env.DB.prepare(`SELECT * FROM cards WHERE status = 'gifted' ORDER BY updated_at DESC, item_id`).all();
+  return { rows: results.map(c => ({ item_id: c.item_id, name: fullCard(c) })) };
+}
+
 // ── COMC CSV IMPORT ───────────────────────────────────────────────────────────
 // type=purchases: adds COMC purchases whose ItemID isn't in the data yet.
 // type=sales: marks owned cards sold; adds sold-only cards (consignment) that aren't in the data;
@@ -569,7 +588,8 @@ async function ensureBackupTabs(env) {
 async function writeBackup(env) {
   const { results } = await env.DB.prepare(`SELECT * FROM cards ORDER BY COALESCE(date_sold, refund_date, date_purchased) DESC, item_id`).all();
   await ensureBackupTabs(env);
-  const finalValues = [FINAL_HEADERS, ...results.map(finalRow)];
+  const kept = results.filter(c => c.status !== 'gifted');
+  const finalValues = [FINAL_HEADERS, ...kept.map(finalRow)];
   const meta = await readCardMeta(env);
   const allValues = [[...ALL_COLS, 'tags', 'in_hand', 'backed_up_at'], ...results.map((c, i) => {
     const m = meta[c.item_id] || { tags: [], inHand: false };
@@ -581,7 +601,7 @@ async function writeBackup(env) {
     { range: "'Card Cost Tracker Final'!A1", values: finalValues },
     { range: "'All Data'!A1", values: allValues }
   ] }) }, BACKUP_SID);
-  const sum = results.reduce((a, c) => { a.net += netProfitCents(c); a[c.status] = (a[c.status] || 0) + 1; return a; }, { net: 0 });
+  const sum = results.reduce((a, c) => { if (c.status !== 'gifted') a.net += netProfitCents(c); a[c.status] = (a[c.status] || 0) + 1; return a; }, { net: 0 });
   return { rowsWritten: results.length, statusCounts: Object.fromEntries(Object.entries(sum).filter(([k]) => k !== 'net')),
     netProfitAllCards: (sum.net / 100).toFixed(2), sheet: `https://docs.google.com/spreadsheets/d/${BACKUP_SID}` };
 }
@@ -599,7 +619,7 @@ const appDate = v => {
 
 async function appCards(env) {
   const { results } = await env.DB.prepare(`SELECT * FROM cards ORDER BY COALESCE(date_sold, refund_date, date_purchased) DESC, item_id`).all();
-  const values = results.map(c => {
+  const values = results.filter(c => c.status !== 'gifted').map(c => {
     const r = finalRow(c);
     r[14] = r[14] === '' ? '' : (r[14] * 100).toFixed(2) + '%';
     r[15] = appDate(r[15]);
@@ -784,7 +804,7 @@ async function fillSuggestions(env, limit = 25) {
 
 // ── Routes (called from worker.js) ────────────────────────────────────────────
 const CARD_DB_ROUTES = new Set([
-  'GET:/cards', 'GET:/card-detail', 'POST:/card-update', 'POST:/card-refund', 'GET:/card-search',
+  'GET:/cards', 'GET:/card-detail', 'POST:/card-update', 'POST:/card-refund', 'GET:/card-search', 'POST:/card-gift', 'GET:/card-gifted',
   'GET:/intake-counts', 'GET:/pending', 'POST:/pending/suggest', 'POST:/pending/confirm', 'POST:/pending/skip', 'GET:/parse', 'GET:/sports',
   'POST:/manual-add', 'POST:/comc-import', 'GET:/sale-review', 'POST:/sale-review/dismiss',
   'GET:/sale-import', 'GET:/purchase-import', 'GET:/backup-run',
@@ -807,6 +827,8 @@ export async function handleCardDb(request, env, cors) {
       case '/card-detail': return out(await cardDetail(env, q('item_id') || ''));
       case '/card-update': { const b = await body(); return out(await updateCard(env, b.itemId || b.item_id, b.fields)); }
       case '/card-refund': { const b = await body(); return out(await refundCard(env, b.item_id, b.type)); }
+      case '/card-gift': { const b = await body(); return out(await giftCard(env, String(b.item_id || ''), !!b.undo)); }
+      case '/card-gifted': return out(await giftedCards(env));
       case '/card-tcg': {
         if (request.method === 'POST') { const b = await body(); return out(await cardTcgPick(env, String(b.itemId || ''), b.versionId)); }
         return out(q('item_id') ? await cardTcgOptions(env, q('item_id')) : await cardTcgAll(env));
