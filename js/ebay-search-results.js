@@ -1516,6 +1516,7 @@ function renderDigestItems(allItems, sortMode, filterText, key, showAll = false)
         ${item.image ? `<a class="sr-listing-imglink" href="${item.url}" target="_blank" rel="noopener"><img class="sr-listing-img" src="${item.image}" alt="${item.title}" loading="lazy"></a>` : ''}
         <a class="sr-listing-title" href="${item.url}" target="_blank" rel="noopener">${item.title}</a>
         <div class="sr-listing-meta">${item.type} · Listed ${date}${endDate ? ` · Ends ${endDate}` : ''}</div>
+        ${itemId ? `<div class="wl-tcg" data-id="${itemId}" data-price="${safeNum(item.price) || ''}" data-auction="${item.type === 'Auction' ? 1 : 0}" data-title="${String(item.title).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></div>` : ''}
         <div class="sr-listing-bottom">
           <div class="sr-listing-price"><span style="color:${priceColor}">$${item.price}</span>${evHtml}</div>
           ${itemId ? `<button class="sr-listing-link sr-listing-copy" onclick="copyText('${itemId}', this)">Copy ID</button>` : ''}
@@ -1526,4 +1527,5 @@ function renderDigestItems(allItems, sortMode, filterText, key, showAll = false)
       </div>
     `;
   }).join('');
+  tcgDecorate(); // TCGplayer price on card game listings
 }

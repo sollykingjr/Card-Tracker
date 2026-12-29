@@ -1,4 +1,4 @@
-// ── TCGplayer market price on Pokemon / One Piece watchlist cards ─────────────
+// ── TCGplayer market price on card game listings (watchlist and search results) ──
 // You confirm the version once per eBay listing (saved by item ID, never by title).
 // Buy It Now is colored like the prospect estimates; auctions show the price uncolored.
 const tcgResults = {};        // itemId -> {versions, picked} | {building} | null (nothing to show)
@@ -24,11 +24,10 @@ function tcgTrend(v) {
   return `<div class="tcg-trend">1M ${m1 || '—'} · 3M ${m3 || '—'}</div>`;
 }
 
-function tcgHtml(itemId) {
+function tcgHtml(itemId, slot) {
   const r = tcgResults[itemId];
   if (!r) return '';
   if (r.building) return '<div class="tcg-line">TCG prices are still loading. Check back later.</div>';
-  const slot = document.querySelector(`.wl-tcg[data-id="${itemId}"]`);
   const price = parseFloat(slot?.dataset.price);
   const auction = slot?.dataset.auction === '1';
   const picked = r.versions.find(v => v.id === r.picked);
@@ -58,12 +57,12 @@ function tcgHtml(itemId) {
     <button class="tcg-toggle" data-open>${open ? 'Hide' : 'Confirm card'}</button></div>${rows}`;
 }
 
+// The same listing can be on the watchlist and in search results
 function tcgPaint(itemId) {
-  const slot = document.querySelector(`.wl-tcg[data-id="${itemId}"]`);
-  if (slot) slot.innerHTML = tcgHtml(itemId);
+  document.querySelectorAll(`.wl-tcg[data-id="${itemId}"]`).forEach(slot => { slot.innerHTML = tcgHtml(itemId, slot); });
 }
 
-// Called after the watchlist cards are drawn
+// Called after listing cards are drawn
 async function tcgDecorate() {
   const slots = [...document.querySelectorAll('.wl-tcg')];
   slots.forEach(s => tcgPaint(s.dataset.id));
@@ -71,11 +70,14 @@ async function tcgDecorate() {
   if (!need.length) return;
   need.forEach(s => tcgAsked.set(s.dataset.id, s.dataset.title));
   const items = need.map(s => ({ itemId: s.dataset.id, title: s.dataset.title }));
-  try {
-    const { results } = await tcgPost('/tcg-match', { items });
-    items.forEach(({ itemId }) => { tcgResults[itemId] = results[itemId] || null; tcgPaint(itemId); });
-  } catch (e) {
-    items.forEach(({ itemId }) => tcgAsked.delete(itemId)); // try again on the next draw
+  for (let i = 0; i < items.length; i += 500) { // the most one request takes
+    const batch = items.slice(i, i + 500);
+    try {
+      const { results } = await tcgPost('/tcg-match', { items: batch });
+      batch.forEach(({ itemId }) => { tcgResults[itemId] = results[itemId] || null; tcgPaint(itemId); });
+    } catch (e) {
+      batch.forEach(({ itemId }) => tcgAsked.delete(itemId)); // try again on the next draw
+    }
   }
 }
 
