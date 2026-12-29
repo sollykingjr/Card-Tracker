@@ -1,13 +1,7 @@
-// ── search-editor.js — edit a search before opening Card Ladder / COMC / eBay ──
+// ── search-editor.js — search Card Ladder / COMC / eBay, and edit the name used ──
 // Shared by the card modal (Search Options tiles) and the watchlist (Search Options).
 // Shows the text as tappable chips (player name = one chip), an editable field,
 // a rules-based "Suggested" cleanup, and remembers the last search per card/item.
-
-const SE_PLATFORMS = {
-  cardladder: 'Card Ladder',
-  comc: 'COMC',
-  ebay: 'eBay',
-};
 
 // Words/phrases that rarely help a search. Matched case-insensitively as whole words.
 const SE_DROP_PHRASES = [
@@ -71,27 +65,58 @@ function seTokenize(text, player) {
   return t.split(/\s+/).filter(Boolean);
 }
 
-let seState = null; // { platform, full, player, key }
+let seState = null; // { full, player, onApply, maxLen }
 
+// Edited search names are kept per card/listing. Only real edits are saved, so the rules apply to everything else.
 function seStorageGet(key) {
-  try { return localStorage.getItem('searchq:' + key) || ''; } catch (e) { return ''; }
+  try { return localStorage.getItem('searchname:' + key) || ''; } catch (e) { return ''; }
 }
-function seStorageSet(key, val) {
-  try { localStorage.setItem('searchq:' + key, val); } catch (e) {}
+function seSaveName(key, name, auto) {
+  try {
+    if (name === auto) localStorage.removeItem('searchname:' + key);
+    else localStorage.setItem('searchname:' + key, name);
+  } catch (e) {}
+}
+// The name a search uses when it hasn't been edited. `tcg` (card fields) is only given for owned cards.
+function seAutoName(full, tcg) {
+  return (tcg && tcgName(tcg)) || stripTeamNames(trimSerial(full)).replace(/\s+/g, ' ').trim();
+}
+function seName(key, auto) {
+  return seStorageGet(key) || auto;
 }
 
-// Opens the editor. opts: { platform, text, key, playerHint }
-// Title mode (listing form): { text, startText, onApply, heading, applyLabel, fullLabel, maxLen }
+// Opens the search straight away. Call inside the tap (opening after an await gets blocked on iOS).
+function seSearch(platform, q) {
+  if (!q) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(q).catch(() => {});
+  const url = searchUrl[platform](q);
+  if (platform === 'ebay') {
+    // On the iPhone Home Screen app a plain new-tab link hands off to the eBay app; elsewhere reuse one eBay tab.
+    const w = window.open(url, ctIsIOSHomeScreenApp() ? '_blank' : 'ebay-search');
+    if (w) { try { w.focus(); } catch (e) {} }
+  } else {
+    ctOpenExternal(url, platform + '-search');
+  }
+}
+
+// The chips editor for a search name. done(name) runs after Save.
+function seEditName({ full, auto, key, playerHint, done }) {
+  openSearchEditor({
+    text: full, startText: seName(key, auto), playerHint,
+    heading: 'Edit Card Name', applyLabel: 'Save', fullLabel: 'Full name',
+    suggest: t => seSuggest(trimSerial(t)),
+    onApply: q => { seSaveName(key, q, auto); done(q); }
+  });
+}
+
+// Opens the editor. opts: { text, startText, onApply, heading, applyLabel, fullLabel, maxLen, playerHint, suggest }
 function openSearchEditor(opts) {
   const full = String(opts.text || '').trim();
-  const onApply = typeof opts.onApply === 'function' ? opts.onApply : null;
-  if (!full || (!onApply && !SE_PLATFORMS[opts.platform])) return;
+  if (!full || typeof opts.onApply !== 'function') return;
   const player = seFindPlayer(full, opts.playerHint);
-  seState = { platform: opts.platform, full, player, key: opts.key || '', onApply, maxLen: opts.maxLen || 0 };
-  const start = (opts.startText && String(opts.startText).trim()) || (seState.key && seStorageGet(seState.key)) || (/^(wl|sr):/.test(seState.key) ? stripTeamNames(full) : full);   // listing titles lose their team
-  const heading = opts.heading || `Search ${SE_PLATFORMS[opts.platform]}`;
-  const applyLabel = opts.applyLabel || `Search ${SE_PLATFORMS[opts.platform]}`;
-  const fullLabel = opts.fullLabel || 'Full name';
+  seState = { full, player, onApply: opts.onApply, maxLen: opts.maxLen || 0, suggest: opts.suggest || seSuggest };
+  const start = String(opts.startText || '').trim() || full;
+  const { heading, applyLabel, fullLabel } = opts;
 
   document.getElementById('search-editor')?.remove();
   const wrap = document.createElement('div');
@@ -157,7 +182,7 @@ function seRenderChips() {
 function seApply(which) {
   const input = document.getElementById('se-text');
   if (!input || !seState) return;
-  input.value = which === 'suggested' ? seSuggest(seState.full) : seState.full;
+  input.value = which === 'suggested' ? seState.suggest(seState.full) : seState.full;
   seRenderChips();
 }
 
@@ -166,18 +191,7 @@ function seGo() {
   if (!input || !seState) return;
   const q = input.value.replace(/\s+/g, ' ').trim();
   if (!q) return;
-  if (seState.onApply) { const fn = seState.onApply; closeSearchEditor(); fn(q); return; }
-  const { platform, key } = seState;
-  if (key) seStorageSet(key, q);
-  // Copy and open inside the same tap (opening after an await gets blocked on iOS).
-  if (navigator.clipboard) navigator.clipboard.writeText(q).catch(() => {});
-  const url = searchUrl[platform](q);
+  const fn = seState.onApply;
   closeSearchEditor();
-  if (platform === 'ebay') {
-    // On the iPhone Home Screen app a plain new-tab link hands off to the eBay app; elsewhere reuse one eBay tab.
-    const w = window.open(url, ctIsIOSHomeScreenApp() ? '_blank' : 'ebay-search');
-    if (w) { try { w.focus(); } catch (e) {} }
-  } else {
-    ctOpenExternal(url, platform + '-search');
-  }
+  fn(q);
 }

@@ -1,5 +1,5 @@
 // ── Reads the card name from a shared eBay or CollX link, for the iPhone Price Check shortcut ──
-import '../js/team-names.js';   // sets globalThis.stripTeamNames
+import '../js/team-names.js';   // sets globalThis.stripTeamNames, trimSerial, tcgName, tcgFromText
 
 let token = null; // { value, until }
 
@@ -73,9 +73,7 @@ export function cleanTitle(title) {
   let t = ` ${title} `.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{FE0F}]/gu, ' ').replace(/[!*~|"“”]+/g, ' ')
     .replace(/\bautograph(s|ed)?\b|\bautos\b/gi, 'Auto');
   for (const p of DROP) t = t.replace(new RegExp(`(^|\\s)${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${KEEP[p] || ''}(?=[\\s,]|$)`, 'gi'), ' ');
-  // Only the print run, never the copy's own number. Pokemon-style 025/165 is a card number and years (2022/23, 22/23 at the start) stay.
-  if (!TCG.test(t)) t = t.replace(/(^|\s)#?(\d{0,5})\s?\/\s?(\d{1,5})(?=[\s,]|$)/g, (m, sp, own, run, at) =>
-    (/^(19|20)\d\d$/.test(own) || (!t.slice(0, at).trim() && own.length === 2)) ? m : `${sp}/${run}`);
+  t = globalThis.trimSerial(t);
   return globalThis.stripTeamNames(t.replace(/(^|\s)[-–—,.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').replace(/\b(Auto)(\s+Auto)+\b/gi, 'Auto').trim());
 }
 

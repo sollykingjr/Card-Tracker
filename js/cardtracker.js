@@ -1112,17 +1112,33 @@ function ctOpenExternal(url, tabName, keepIfOpen) {
   }
 }
 
-// Opens the search editor (chips + Suggested) for Card Ladder, COMC, or eBay.
-function ctSearchOn(idx, platform) {
+// The card's search name: shown above the search buttons, changed with Edit Card Name.
+function ctSearchInfo(idx) {
   const c = cards[idx];
-  if (!c) return;
-  openSearchEditor({
-    platform,
-    text: c.fullCard || c.playerDisplay || '',
-    key: 'card:' + (c.itemId || idx),
-    playerHint: c.playerDisplay || ''
-  });
+  if (!c) return null;
+  const full = c.fullCard || c.playerDisplay || '';
+  const auto = seAutoName(full, { sport: c.sport, year: c.year, set: c.set, variation: c.variation, version: c.version, number: c.cardNo, name: c.playerDisplay, grade: c.grade });
+  const key = 'card:' + (c.itemId || idx);
+  return { full, auto, key, name: seName(key, auto), playerHint: c.playerDisplay || '' };
 }
+
+function ctSearchOn(idx, platform) {
+  const info = ctSearchInfo(idx);
+  if (info) seSearch(platform, info.name);
+}
+
+function ctEditSearchName(idx) {
+  const info = ctSearchInfo(idx);
+  if (!info) return;
+  seEditName({ ...info, done: name => {
+    const el = document.getElementById('ct-searchname');
+    if (el) el.textContent = name;
+    const html = `<!--ct-sn-->${ctEsc(name)}<!--/ct-sn-->`;
+    _modalMainHtml = _modalMainHtml.replace(/<!--ct-sn-->[\s\S]*?<!--\/ct-sn-->/, () => html);
+  } });
+}
+
+const ctEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function ctToggleMenu(e) {
   e.stopPropagation();
@@ -1212,7 +1228,9 @@ function ctOpenCard(idx) {
        <button onclick="ctCopyName(${idx}, this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Copy Item Name</button>
        <button onclick="ctAddToNameList(${idx}, this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${ctNameList.includes(c.itemId) ? 'In Name List ✓' : 'Copy to Name List'}</button>
      </div>
+     <button onclick="ctEditSearchName(${idx})" style="width:100%;height:40px;margin-top:8px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Edit Card Name</button>
      <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px">Search Options</div>
+     <div id="ct-searchname" style="font-size:13px;color:var(--tx2);line-height:1.4;margin-bottom:8px;overflow-wrap:anywhere"><!--ct-sn-->${ctEsc(ctSearchInfo(idx).name)}<!--/ct-sn--></div>
      <div style="display:flex;gap:8px">
        <button onclick="ctSearchOn(${idx}, 'cardladder')" style="flex:1;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Card Ladder</button>
        <button onclick="ctSearchOn(${idx}, 'comc')" style="flex:1;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">COMC</button>

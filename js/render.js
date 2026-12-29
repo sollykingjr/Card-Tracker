@@ -225,18 +225,25 @@ function openEditNameModal(itemId, i) {
 
 
 // ── Search Options modal ───────────────────────────────────────────────────────
-let wlSearchCtx = null; // { text, key } for the watchlist item whose Search Options are open
+let wlSearchCtx = null; // { text, key, auto, name } for the watchlist item whose Search Options are open
 
 function wlOpenSearch(platform) {
   if (!wlSearchCtx) return;
   document.getElementById('searchopts-modal')?.remove();
-  openSearchEditor({ platform, text: wlSearchCtx.text, key: wlSearchCtx.key });
+  seSearch(platform, wlSearchCtx.name);
+}
+
+function wlEditName() {
+  if (!wlSearchCtx) return;
+  const { text, key, auto } = wlSearchCtx;
+  document.getElementById('searchopts-modal')?.remove();
+  seEditName({ full: text, auto, key, done: () => showSearchOptionsModal(text, key) });
 }
 
 // Copy Name: copies the same name the searches start from, then closes the menu
 function wlCopyName(btn) {
   if (!wlSearchCtx || !navigator.clipboard) return;
-  navigator.clipboard.writeText(stripTeamNames(wlSearchCtx.text)).then(() => {
+  navigator.clipboard.writeText(wlSearchCtx.name).then(() => {
     btn.textContent = 'Copied!';
     btn.style.background = 'var(--b5-bg)';
     btn.style.color = 'var(--b5-tx)';
@@ -257,14 +264,16 @@ function showSearchOptionsModal(text, key) {
   const existing = document.getElementById('searchopts-modal');
   if (existing) existing.remove();
 
-  wlSearchCtx = { text, key };
+  const auto = seAutoName(text);
+  wlSearchCtx = { text, key, auto, name: seName(key, auto) };
 
   const modal = document.createElement('div');
   modal.id = 'searchopts-modal';
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
   modal.innerHTML = `
     <div style="background:var(--surf);border-radius:14px;padding:20px;width:100%;max-width:320px">
-      <div style="font-size:15px;font-weight:600;margin-bottom:14px">Search Options</div>
+      <div style="font-size:15px;font-weight:600;margin-bottom:8px">Search Options</div>
+      <div id="so-name" style="font-size:14px;color:var(--tx2);line-height:1.4;margin-bottom:14px;overflow-wrap:anywhere"></div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button onclick="wlOpenSearch('cardladder')"
           style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">Card Ladder</button>
@@ -274,9 +283,12 @@ function showSearchOptionsModal(text, key) {
           style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">eBay Search</button>
         <button onclick="wlCopyName(this)"
           style="padding:12px;border-radius:8px;border:.5px solid var(--acc-bdr);background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left">Copy Name</button>
+        <button onclick="wlEditName()"
+          style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">Edit Card Name</button>
       </div>
     </div>
   `;
+  modal.querySelector('#so-name').textContent = wlSearchCtx.name;
   document.body.appendChild(modal);
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
 }

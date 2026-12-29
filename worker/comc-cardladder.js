@@ -65,10 +65,10 @@ async function identify(env, source, link, text) {
     const auto = await ebayTitle(env, id).then(cleanTitle).catch(e => { console.error('ebay title:', e.message); return ''; });
     return { auto, key: `ebay:${id}` };
   }
-  if (source === 'collx') { const auto = collxName(text); return { auto, key: nameKey(auto) }; }
-  const card = parseComcPage(text);
-  const auto = card ? withPrintRun(cardLadderQuery(card), text) : '';
-  return { auto, key: nameKey(auto) };
+  // Card games are trimmed for searching, but edits stay keyed by the untrimmed name so saved ones still apply
+  const card = source === 'collx' ? null : parseComcPage(text);
+  const full = source === 'collx' ? collxName(text) : card ? withPrintRun(cardLadderQuery(card), text) : '';
+  return { auto: globalThis.tcgFromText(full), key: nameKey(full) };
 }
 
 // POST {text, link} → {name, button, url, button3, url3}: the name to search (a saved one wins) and two search buttons.
