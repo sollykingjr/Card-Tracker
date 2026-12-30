@@ -89,7 +89,8 @@ async function prepareLot(env, body) {
   for (const id of itemIds) {
     const card = await env.DB.prepare(`SELECT status FROM cards WHERE item_id = ?`).bind(id).first();
     if (!card || card.status !== 'owned') return fail(409, `card ${id} is ${card ? card.status : 'not in your collection'}`);
-    const { tags } = await tagsOf(env, id);
+    const { tags, inHand } = await tagsOf(env, id);
+    if (!inHand) return fail(409, `card ${id} isn't marked In Hand`);
     const bad = tags.find(t => t === 'Sold' || t === 'Listed');
     if (bad) return fail(409, `card ${id} is tagged ${bad}`);
     const single = await offerFor(token, id);

@@ -32,6 +32,9 @@ const call = async (fn, extra = {}) => {
   return { status: r.status, ...(await r.json()) };
 };
 
+// only In Hand cards can go in a lot
+assert.match((await call(handleLotPublish)).error, /In Hand/);
+for (const id of ['1', '2', '3']) kv.set(`card-meta:${id}`, JSON.stringify({ tags: [], inHand: true }));
 assert.match((await call(handleLotPublish, { listing: { title: 'Lot', price: '25' } })).error, /PWE/);
 assert.match((await call(handleLotPublish, { photos: [{ itemId: '3', side: 'front' }] })).error, /bad photo/);
 assert.equal((await call(handleLotFeePreview)).status, 200);

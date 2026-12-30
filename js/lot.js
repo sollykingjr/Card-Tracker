@@ -27,6 +27,7 @@ function lotAdd(idx, btn) {
   if (!c || !c.itemId) return;
   const tags = ctGetTags(c);
   if (tags.includes('Sold') || tags.includes('Listed')) { btn.textContent = `Can't add — ${tags.includes('Sold') ? 'sold' : 'listed'}`; return; }
+  if (!ctIsInHand(c)) { btn.textContent = "Can't add — not In Hand"; return; }
   if (!lotIds.includes(c.itemId)) { lotIds.push(c.itemId); lotSave(); }
   btn.textContent = `In lot ✓ (${lotIds.length})`;
 }
@@ -104,7 +105,7 @@ function lotChangeCards(ids) {
 function lotSearch(text) {
   const words = foldText(text).split(/\s+/).filter(Boolean);
   const found = !words.length ? [] : cards.filter(c => {
-    if (!c.itemId || lotIds.includes(c.itemId) || c.salePrice) return false;
+    if (!c.itemId || lotIds.includes(c.itemId) || c.salePrice || !ctIsInHand(c)) return false;
     const tags = ctGetTags(c);
     if (tags.includes('Sold') || tags.includes('Listed')) return false;
     const hay = foldText(`${lotName(c)} ${c.itemId}`);
@@ -113,7 +114,7 @@ function lotSearch(text) {
   document.getElementById('lot-found').innerHTML = found.map(c => `
     <button type="button" onclick="lotChangeCards([...lotIds, '${c.itemId}'])" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--bdr);color:var(--tx);font-size:12px;font-family:inherit;padding:9px 0;cursor:pointer">
       <span style="color:var(--acc);font-weight:700">+ Add</span> · ${lotEsc(lotName(c))}</button>`).join('')
-    || (words.length ? '<div style="font-size:12px;color:var(--tx3);padding:6px 0">No available cards match</div>' : '');
+    || (words.length ? '<div style="font-size:12px;color:var(--tx3);padding:6px 0">No In Hand cards match</div>' : '');
 }
 
 // Drag a row by its handle (mouse or finger)
@@ -185,6 +186,7 @@ function lotOpen() {
         <button type="button" onclick="lotChangeCards(lotIds.filter(x => x !== '${c.itemId}'))" aria-label="Remove card" style="background:none;border:none;color:var(--tx3);font-size:18px;cursor:pointer;padding:4px 6px">×</button>
       </div>`).join('')}</div>
     <input type="search" placeholder="Add cards: search your collection" autocomplete="off" oninput="lotSearch(this.value)" style="${inp};margin-top:8px">
+    <div style="font-size:12px;color:var(--tx3);margin-top:4px">Only cards marked In Hand can be added.</div>
     <div id="lot-found"></div>
     <div id="lot-error" style="color:var(--dn);font-size:13px;margin-top:8px"></div>
     <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>`);
