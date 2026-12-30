@@ -7,6 +7,8 @@ try { lotIds = JSON.parse(localStorage.getItem('ct-lot-list')) || []; } catch (e
 let lotDraft = null;          // { lotId, form, picks:Set, blobs:[], photos:[] }
 let lotPreparedId = null;     // unpublished eBay records from a review, removed if not published
 let lotDiscardPromise = null;
+let lotScreenOpen = false;    // the lot form or review is showing
+let lotPublishing = false;
 
 const lotCards = () => lotIds.map(id => cards.find(c => c.itemId === id)).filter(Boolean);
 const lotEsc = s => ebayEsc(s);
@@ -146,6 +148,7 @@ function lotDrag(e, handle) {
 
 function lotOpen() {
   const list = lotCards();
+  lotScreenOpen = true;
   document.getElementById('mwrap').classList.add('on');
   if (!list.length) { ebayShowScreen('<div class="section-hdr">Create Lot</div><p style="color:var(--tx2)">Add at least 2 cards to the lot first.</p>'); return; }
   lotDiscard();
@@ -191,6 +194,7 @@ function lotPick(id, box) {
   const max = lotCapacity(lotCards().length);
   if (box.checked && lotDraft.picks.size >= max) box.checked = false;
   if (box.checked) lotDraft.picks.add(id); else lotDraft.picks.delete(id);
+  delete lotDraft.photos;   // built with the old picks
   document.getElementById('lot-count').textContent = lotDraft.picks.size;
 }
 
@@ -310,6 +314,7 @@ function lotDiscard(useBeacon) {
 }
 
 async function lotReview() {
+  lotScreenOpen = true;
   const f = lotDraft.form, list = lotCards(), draft = lotDraft;
   const src = p => 'group' in p ? lotDraft.urls[p.group] : `${WORKER_URL}/card-image/${encodeURIComponent(p.itemId)}-${p.side}.jpg?view=1`;
   ebayShowScreen(`
@@ -347,6 +352,7 @@ async function lotPublish() {
   const btn = document.getElementById('lot-publish'), status = document.getElementById('lot-status');
   btn.disabled = true;
   btn.textContent = 'Publishing…';
+  lotPublishing = true;
   try {
     const data = await lotPost('/ebay-lot-publish');
     lotPreparedId = null;
@@ -364,11 +370,25 @@ async function lotPublish() {
     status.textContent = `Not published: ${e.message}`;
     btn.disabled = false;
     btn.textContent = 'Publish';
+  } finally {
+    lotPublishing = false;
   }
 }
 
-document.getElementById('closebtn')?.addEventListener('click', () => lotDiscard());
-document.getElementById('mwrap')?.addEventListener('click', e => { if (e.target === document.getElementById('mwrap')) lotDiscard(); });
+// Closing the lot screen without publishing keeps the lot as a draft and empties the list on Card Collection
+async function lotClose() {
+  lotDiscard();
+  if (!lotScreenOpen) return;
+  lotScreenOpen = false;
+  if (lotPublishing || !lotDraft || !lotCards().length) return;
+  if (document.getElementById('lot-title')) lotCollect();
+  const draft = lotDraft;
+  // If the save fails the list stays where it was
+  const saved = await draftSave(lotDraftRecord(), document.createElement('button'));
+  if (saved && lotDraft === draft && !lotScreenOpen) lotClear();
+}
+document.getElementById('closebtn')?.addEventListener('click', () => lotClose());
+document.getElementById('mwrap')?.addEventListener('click', e => { if (e.target === document.getElementById('mwrap')) lotClose(); });
 window.addEventListener('pagehide', () => lotDiscard(true));
 
 // ── "Sold in a lot" note on a sold card's modal ──

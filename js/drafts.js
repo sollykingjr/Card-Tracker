@@ -49,16 +49,20 @@ function draftSaveSingle(itemId, btn, fromForm) {
   ebayDraft = { itemId, listing };
   draftSave({ draftId: `single:${itemId}`, kind: 'single', itemIds: [itemId], title: listing.title, data: { listing } }, btn);
 }
-// Saved from the review screen, so the draft carries the photos
-async function draftSaveLot(btn) {
+// Carries the photos once they've been built
+function lotDraftRecord() {
   if (!lotDraft.draftId) lotDraft.draftId = `lot:${lotDraft.lotId}`;
+  return { draftId: lotDraft.draftId, kind: 'lot', itemIds: lotCards().map(c => c.itemId), title: lotDraft.form.title,
+    data: { lotId: lotDraft.lotId, form: lotDraft.form, picks: [...lotDraft.picks], photos: lotDraft.photos } };
+}
+async function draftSaveLot(btn) {
   const draft = lotDraft;
-  const saved = await draftSave({ draftId: draft.draftId, kind: 'lot', itemIds: lotCards().map(c => c.itemId), title: draft.form.title,
-    data: { lotId: draft.lotId, form: draft.form, picks: [...draft.picks], photos: draft.photos } }, btn);
+  const saved = await draftSave(lotDraftRecord(), btn);
   if (!saved || lotDraft !== draft) return;
   // The draft holds the cards now, so empty the list on Card Collection
   lotDiscard();
   lotClear();
+  lotScreenOpen = false;
   ebayShowScreen('<div class="section-hdr">Draft saved</div><p style="color:var(--tx2)">Find it under eBay Listings → Drafts.</p>');
 }
 
