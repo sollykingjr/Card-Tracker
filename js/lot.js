@@ -72,7 +72,7 @@ function lotDefaultForm(list) {
     shippingPolicyId: list.length > 15 ? LOT_BUBBLE : LOT_PWE,
     mode: 'scheduled', schedule: ebayLocalInputValue(new Date(Date.now() + 3600000)),
     sport: sport || sports[0] || '', player: players.length === 1 ? players[0] : '',
-    description: `Lot of ${list.length} cards. Please see scans for condition.\n${list.map(lotName).join('\n')}`
+    description: `Lot of ${list.length} cards. Please see scans for condition.\nCards may appear to differ in size in the group photos due to scanning. Please see the individual scans for actual appearance and condition.\n${list.map(lotName).join('\n')}`
   };
 }
 
