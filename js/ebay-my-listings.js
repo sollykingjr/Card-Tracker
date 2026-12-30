@@ -186,7 +186,7 @@ function emlSheet(inner, heading) {
   if (!wrap) {
     wrap = document.createElement('div');
     wrap.id = 'eml-sheet';
-    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1050;display:flex;align-items:flex-end;justify-content:center';
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:99;display:flex;align-items:flex-end;justify-content:center';
     wrap.addEventListener('click', e => { if (e.target === wrap) emlCloseEdit(); });
     document.body.appendChild(wrap);
   }
@@ -225,6 +225,13 @@ async function emlOpenEdit(listingId) {
   if (await emlFetchDetail(listingId)) emlRenderEdit();
 }
 
+// The card behind a listing, on top of it; closing the card returns to the listing
+function emlViewCard(listingId) {
+  if (!emlDetail || String(emlDetail.listingId) !== String(listingId)) return;
+  const idx = cards.findIndex(c => c.itemId === emlDetail.sku);
+  if (idx >= 0) ctOpenCard(idx);
+}
+
 // Read-only summary first; "Edit listing" opens the edit sheet.
 async function emlOpenSummary(listingId) {
   if (await emlFetchDetail(listingId, 'eBay Listing')) emlRenderSummary();
@@ -248,8 +255,8 @@ function emlRenderSummary() {
   const imgs = (d.images || []).slice(0, 3).map(u => `<img src="${emlEsc(u)}" style="height:110px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--surf2)">`).join('');
   const desc = String(d.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   emlSheet(`
-    ${imgs ? `<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:12px">${imgs}</div>` : ''}
-    <div style="font-size:16px;font-weight:700;color:var(--tx);line-height:1.35">${emlEsc(d.title)}</div>
+    ${imgs ? `<div${card ? ` onclick="emlViewCard('${emlEsc(d.listingId)}')"` : ''} style="display:flex;gap:8px;overflow-x:auto;margin-bottom:12px${card ? ';cursor:pointer' : ''}">${imgs}</div>` : ''}
+    <div${card ? ` onclick="emlViewCard('${emlEsc(d.listingId)}')"` : ''} style="font-size:16px;font-weight:700;color:var(--tx);line-height:1.35${card ? ';cursor:pointer' : ''}">${emlEsc(d.title)}${card ? ' <span style="color:var(--acc);white-space:nowrap">View card ›</span>' : ''}</div>
     <div style="font-size:13px;color:var(--tx2);font-weight:600;margin-top:4px">${emlEsc(status)}</div>
     <div style="font-size:28px;font-weight:800;color:var(--tx);margin:8px 0 6px">$${(d.price || 0).toFixed(2)}</div>
     <div>
