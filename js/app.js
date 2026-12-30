@@ -3,7 +3,7 @@
 // as a credit card and offers to save it. Mark every field, including ones
 // rendered later, to be ignored.
 const ignore1Password = root => {
-  const sel = 'input, textarea';
+  const sel = 'input:not([type=password]), textarea';
   if (root.matches?.(sel)) root.setAttribute('data-1p-ignore', '');
   root.querySelectorAll?.(sel).forEach(el => el.setAttribute('data-1p-ignore', ''));
 };
