@@ -137,9 +137,10 @@ function lotLoadImage(itemId, side) {
   });
 }
 
-// Up to 8 cards, 4 across. Each card keeps the same spot on the front and back pages.
+// Up to 8 cards. Each card keeps the same spot on the front and back pages.
 async function lotGroupPhoto(list, side) {
-  const cols = Math.min(4, list.length), rows = Math.ceil(list.length / cols);
+  // 1–3 in a row, 4 as 2+2, 5 as 3+2, 6 as 3+3, 7–8 four across
+  const n = list.length, cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4, rows = Math.ceil(list.length / cols);
   const W = 500, H = 700, GAP = 24;
   const canvas = document.createElement('canvas');
   canvas.width = cols * W + (cols + 1) * GAP;
