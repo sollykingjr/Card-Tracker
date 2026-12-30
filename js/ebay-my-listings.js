@@ -7,7 +7,7 @@ let emlLoaded = false;
 let emlLoading = false;
 let emlError = '';
 let emlFetchedAt = null;
-let emlFilter = 'all';     // 'all' | 'active' | 'scheduled'
+let emlFilter = 'all';     // 'all' | 'active' | 'scheduled' | 'drafts'
 let emlSource = 'all';     // 'all' | 'app' | 'trading' (where it was posted)
 let emlQuery = '';
 let emlBanner = '';
@@ -89,11 +89,13 @@ function renderEbayListings() {
   }
   const hasSource = emlListings.some(l => l.source);
   const srcSeg = (key, label) => `<button onclick="emlSetSource('${key}')" style="flex:1;height:34px;border:1px solid ${emlSource === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlSource === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlSource === key ? 'var(--acc)' : 'var(--tx2)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${label} ${srcCounts[key]}</button>`;
-  const seg = (key, label) => `<button onclick="emlSetFilter('${key}')" style="flex:1;height:34px;border:1px solid ${emlFilter === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlFilter === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlFilter === key ? 'var(--acc)' : 'var(--tx2)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${label} ${counts[key] || 0}</button>`;
+  const seg = (key, label) => `<button onclick="emlSetFilter('${key}')" style="flex:1;height:34px;border:1px solid ${emlFilter === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlFilter === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlFilter === key ? 'var(--acc)' : 'var(--tx2)'};font-size:12px;padding:0 2px;white-space:nowrap;font-weight:700;cursor:pointer;font-family:inherit">${label} ${key === 'drafts' ? drafts.length : counts[key] || 0}</button>`;
 
+  const onDrafts = emlFilter === 'drafts';
   const shown = emlListings.filter(emlMatches);
   let body;
-  if (emlLoading && !emlLoaded) body = '<div class="spin"><div class="spin-ring"></div>Loading your eBay listings…</div>';
+  if (onDrafts) body = draftListHTML(emlQuery);
+  else if (emlLoading && !emlLoaded) body = '<div class="spin"><div class="spin-ring"></div>Loading your eBay listings…</div>';
   else if (emlError && !emlLoaded) body = `<div style="padding:24px 0;text-align:center;color:var(--dn);font-size:14px">Couldn't load listings: ${emlEsc(emlError)}</div>`;
   else if (!shown.length) body = `<div style="padding:24px 0;text-align:center;color:var(--tx3);font-size:14px">${emlListings.length ? 'No listings match' : 'No live or scheduled listings'}</div>`;
   else body = shown.map(emlRowHtml).join('');
@@ -109,9 +111,9 @@ function renderEbayListings() {
       ${emlError && emlLoaded ? `<div style="font-size:12px;color:var(--dn);margin-bottom:8px">Refresh failed: ${emlEsc(emlError)}</div>` : ''}
       <input id="eml-search" type="search" placeholder="Search title, Item ID or listing #" value="${searchVal}" oninput="emlOnSearch(this.value)"
         style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:16px;font-family:inherit;margin-bottom:10px">
-      <div style="display:flex;gap:6px;margin-bottom:6px">${seg('all', 'All')}${seg('active', 'Live')}${seg('scheduled', 'Scheduled')}</div>
-      ${hasSource ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
-      ${emlFetchedAt ? `<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">Updated ${emlFmtTime(emlFetchedAt)}</div>` : ''}
+      <div style="display:flex;gap:6px;margin-bottom:6px">${seg('all', 'All')}${seg('active', 'Live')}${seg('scheduled', 'Scheduled')}${seg('drafts', 'Drafts')}</div>
+      ${hasSource && !onDrafts ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
+      ${emlFetchedAt && !onDrafts ? `<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">Updated ${emlFmtTime(emlFetchedAt)}</div>` : ''}
       <div id="eml-list">${body}</div>
     </div>`;
 }
@@ -153,12 +155,15 @@ function emlSetSource(src) {
 function emlSetFilter(f) {
   emlFilter = f;
   renderEbayListings();
+  // Fresh drafts, plus the Sold/Listed tags they're checked against
+  if (f === 'drafts') { draftsLoad(); ctLoadTags().then(draftsRefresh); }
 }
 
 const emlOnSearch = debounce(v => {
   emlQuery = v.trim();
   const list = document.getElementById('eml-list');
   if (!list) return;
+  if (emlFilter === 'drafts') { list.innerHTML = draftListHTML(emlQuery); return; }
   const shown = emlListings.filter(emlMatches);
   list.innerHTML = shown.length ? shown.map(emlRowHtml).join('') : `<div style="padding:24px 0;text-align:center;color:var(--tx3);font-size:14px">No listings match</div>`;
 }, 150);
@@ -166,6 +171,7 @@ const emlOnSearch = debounce(v => {
 // From the card modal: jump here and open the listing for this card.
 async function emlOpenForCard(itemId) {
   document.getElementById('mwrap')?.classList.remove('on');
+  if (emlFilter === 'drafts') emlFilter = 'all';
   setSection('ebaylistings');
   if (!emlLoaded) await emlLoad();
   const l = emlListings.find(x => x.sku === itemId);

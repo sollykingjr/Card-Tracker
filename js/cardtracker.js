@@ -1567,7 +1567,6 @@ function ctRenderBody() {
               </div>
               ${ctShortcutsDropdownHTML()}
               <div id="ct-name-bar">${ctNameBarHTML()}</div>
-              <div id="ct-draft-bar">${typeof draftBarHTML === 'function' ? draftBarHTML() : ''}</div>
               <div id="ct-lot-bar">${typeof lotBarHTML === 'function' ? lotBarHTML() : ''}</div>
               ${ctPaginationHTML(ctPage, totalPages)}
             </div>

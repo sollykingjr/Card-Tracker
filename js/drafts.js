@@ -94,13 +94,12 @@ function draftRow(d) {
       <button onclick="draftDelete('${id}')" aria-label="Delete draft" style="background:none;border:none;color:var(--tx3);font-size:18px;cursor:pointer;padding:6px 8px">×</button>
     </div>`;
 }
-function draftBarHTML() {
-  if (!drafts.length) return '';
-  return `
-    <details id="ct-draft-details" style="background:var(--surf);border:1px solid var(--bdr2);border-radius:10px;padding:10px;margin-top:10px">
-      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--tx2)">Listing drafts (${drafts.length})</summary>
-      <div style="margin-top:8px;max-height:35vh;overflow-y:auto">${drafts.map(draftRow).join('')}</div>
-    </details>`;
+// The Drafts view on the eBay Listings page (the search box there filters these too)
+function draftListHTML(query) {
+  const q = foldText(query || '');
+  const shown = drafts.filter(d => !q || foldText(d.title || '').includes(q) || d.itemIds.some(id => id.includes(query)));
+  if (!shown.length) return `<div style="padding:24px 0;text-align:center;color:var(--tx3);font-size:14px">${drafts.length ? 'No drafts match' : 'No saved drafts'}</div>`;
+  return `<div style="background:var(--bg2);border:1px solid var(--bdr2);border-radius:12px;padding:0 10px">${shown.map(draftRow).join('')}</div>`;
 }
 function draftCardHTML(itemId) {
   const mine = drafts.filter(d => d.itemIds.includes(itemId));
@@ -121,12 +120,7 @@ function draftShowOnCard(idx) {
   if (box) box.innerHTML = html;
 }
 function draftsRefresh() {
-  const bar = document.getElementById('ct-draft-bar');
-  if (bar) {
-    const open = document.getElementById('ct-draft-details')?.open;
-    bar.innerHTML = draftBarHTML();
-    if (open && drafts.length) document.getElementById('ct-draft-details').open = true;
-  }
+  if (typeof section !== 'undefined' && section === 'ebaylistings') renderEbayListings();
   if (typeof ctOpenCardIdx !== 'undefined' && ctOpenCardIdx !== null) draftShowOnCard(ctOpenCardIdx);
 }
 
