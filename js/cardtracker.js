@@ -1184,6 +1184,7 @@ function ctOpenCard(idx) {
       <div class="ct-menu-item" onclick="ctRefreshScans()">Refresh Scans</div>
       <div class="ct-menu-item" onclick="ctShowEditMetadata(${idx})">Edit Metadata</div>
       <div id="cc-menu"><!--cc-menu--><!--/cc-menu--></div>
+      ${!c.salePrice ? `<div class="ct-menu-item" onclick="lotAdd(${idx}, this)">Add to lot</div>` : ''}
       ${CARD_DB_URL && safeNum(c.salePrice) > 0 ? `<div class="ct-menu-item" onclick="ctShowRefund(${idx})">Refund / cancel sale</div>` : ''}
       ${CARD_DB_URL && !c.salePrice ? `<div class="ct-menu-item" onclick="ctMarkGift(${idx})">Mark as gift</div>` : ''}
       <div class="ct-menu-item" onclick="ebayOpenListingForm('${(c.itemId||'').replace(/'/g,"\\'")}')">List on eBay</div>
@@ -1562,6 +1563,7 @@ function ctRenderBody() {
               </div>
               ${ctShortcutsDropdownHTML()}
               <div id="ct-name-bar">${ctNameBarHTML()}</div>
+              <div id="ct-lot-bar">${typeof lotBarHTML === 'function' ? lotBarHTML() : ''}</div>
               ${ctPaginationHTML(ctPage, totalPages)}
             </div>
             <div class="ct-list-scroll">
