@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { parsePurchaseEmail, handlePurchaseEmail } from '../worker/purchase-email.js';
+
+// Made-up order: 3 cards, 2 listed
+const card = (title, price, item) => `${title}\n \nPrice:\n${price}\n\nItem ID:\n${item}\n\nOrder number:\n11-11111-11111\n\nSeller:\nshop1\nShop One LLC\n1 Road\nUnited States\n\neBay Money Back Guarantee eBay Money Back Guarantee\n`;
+const text = `Your order details\nWe'll let you know when it ships. If your items are sent in different shipments, you'll receive updates.\n\n${card('Card A #1', '$10.00', '111111111111')}${card("Card B's #/50", '$20.00', '222222222222')}View order details\nOrder total:\nSubtotal (3 items)\t$40.00\nShipping\t$3.00\nSales tax\t$4.30\nTotal charged to  paypal icon\t$47.30`;
+const o = parsePurchaseEmail(text);
+assert.deepEqual(o.cards.map(c => [c.title, c.priceC, c.itemId]), [['Card A #1', 1000, '111111111111'], ["Card B's #/50", 2000, '222222222222']]);
+assert.deepEqual([o.itemCount, o.subtotalC, o.shippingC, o.taxC, o.totalC], [3, 4000, 300, 430, 4730]);
+const html = text.split('\n').map(l => `<div><a href="https://x">${l}</a></div>`).join('');
+assert.equal(parsePurchaseEmail(html).cards.length, 2);
+
+const db = new DatabaseSync(':memory:');
+db.exec(`CREATE TABLE pending_metadata (ebay_item_id TEXT, order_id TEXT, item_cents INT, shipping_cents INT, tax_cents INT);
+  INSERT INTO pending_metadata VALUES ('111111111111','11-11111-11111',1000,100,110),('222222222222','11-11111-11111',2000,100,999)`);
+const stmt = (sql, a = []) => ({ bind: (...b) => stmt(sql, b), all: async () => ({ results: db.prepare(sql).all(...a) }) });
+const kv = new Map();
+const env = { DB: { prepare: s => stmt(s) }, CACHE: { get: async k => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v) } };
+const call = async (method, body) => (await handlePurchaseEmail(new Request('https://x/purchase-email', { method, body: body && JSON.stringify(body) }), env, {})).json();
+await call('POST', { id: 'm1', date: '2026-12-30', text });
+await call('POST', { id: 'm1', date: '2026-12-30', text });
+const { checks } = await call('GET');
+assert.equal(checks.length, 1);
+assert.equal(checks[0].status, '1 of 2 listed cards match');
+assert.ok(checks[0].notes.some(n => n.includes('tax')) && checks[0].notes.some(n => n.includes('1 missing ($10.00)')) && checks[0].notes.some(n => n.includes('import has 2')));
+assert.equal(db.prepare('SELECT COUNT(*) n FROM pending_metadata').get().n, 2); // nothing added
+console.log('purchase-email: all passed');

@@ -68,6 +68,23 @@ function intakeClose() {
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
+// Trial run of the order-email import: shows how each email compares. Changes nothing.
+async function intakeEmailChecks() {
+  const box = document.getElementById('intake-email');
+  if (!box) return;
+  try {
+    const { checks } = await (await fetch(`${WORKER_URL}/purchase-email`)).json();
+    if (!checks || !checks.length) return;
+    box.innerHTML = '<div class="srow-t" style="margin-top:18px">Order email check · trial</div>' + checks.map(c => `
+      <div class="intake-card">
+        <div class="intake-name">${inEsc(c.order || 'Order email')}</div>
+        <div class="intake-meta">${inEsc([c.seller, c.date].filter(Boolean).join(' · '))}</div>
+        <div class="intake-meta">${inEsc(c.status)}</div>
+        ${c.notes.map(n => `<div class="intake-meta">• ${inEsc(n)}</div>`).join('')}
+      </div>`).join('');
+  } catch (e) { /* the trial never blocks Intake */ }
+}
+
 async function intakeRender() {
   const [pending, review, gifted] = await Promise.all([intakeGet('/pending'), intakeGet('/sale-review'), intakeGet('/card-gifted').catch(() => ({}))]);
   intakeCounts = { pending: pending.pending || 0, review: review.open || 0 };
@@ -139,7 +156,10 @@ async function intakeRender() {
       <div class="intake-err" id="in-c-err"></div>
       <div id="in-c-out"></div>
     </details>
-  `;  // show the parsed preview + sport for pre-filled suggestions
+
+    <div id="intake-email"></div>`;
+  intakeEmailChecks();
+  // show the parsed preview + sport for pre-filled suggestions
   (pending.rows || []).forEach(r => { if (r.suggested_name) intakePreview(r.item_id, r.suggested_name); });
   // cards that came in without a suggestion (e.g. OpenAI was down at import): ask for one now and fill empty boxes
   if ((pending.rows || []).some(r => !r.suggested_name)) intakeFillSuggestions();
