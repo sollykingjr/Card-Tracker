@@ -7,7 +7,7 @@ let emlLoaded = false;
 let emlLoading = false;
 let emlError = '';
 let emlFetchedAt = null;
-let emlFilter = 'all';     // 'all' | 'active' | 'scheduled' | 'drafts'
+let emlFilter = 'all';     // 'all' | 'active' | 'scheduled' | 'drafts' | 'stale'
 let emlSource = 'all';     // 'all' | 'app' | 'trading' (where it was posted)
 let emlQuery = '';
 let emlBanner = '';
@@ -64,8 +64,18 @@ async function emlLoadNow() {
   }
 }
 
+// Stale: up for 45+ days, no views in the last 30, and no more than one watcher.
+// A listing with no view numbers yet is never counted.
+const EML_STALE_DAYS = 45;
+function emlIsStale(l) {
+  const t = lstTiles[l.listingId];
+  return l.status === 'active' && !!t && t.views30 === 0 && (l.watchCount || 0) <= 1
+    && Date.now() - Date.parse(l.startTime) >= EML_STALE_DAYS * 86400000;
+}
+const emlInFilter = l => emlFilter === 'all' || (emlFilter === 'stale' ? emlIsStale(l) : l.status === emlFilter);
+
 function emlMatches(l) {
-  if (emlFilter !== 'all' && l.status !== emlFilter) return false;
+  if (!emlInFilter(l)) return false;
   if (emlSource !== 'all' && l.source !== emlSource) return false;
   if (!emlQuery) return true;
   const qf = foldText(emlQuery);
@@ -85,7 +95,7 @@ function renderEbayListings() {
   }
   const srcCounts = { app: 0, trading: 0 };
   for (const l of emlListings) {
-    if (emlFilter !== 'all' && l.status !== emlFilter) continue;
+    if (!emlInFilter(l)) continue;
     if (l.source) srcCounts[l.source]++;
   }
   const hasSource = emlListings.some(l => l.source);
@@ -93,6 +103,7 @@ function renderEbayListings() {
   const seg = (key, label) => `<button onclick="emlSetFilter('${key}')" style="flex:1;height:34px;border:1px solid ${emlFilter === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlFilter === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlFilter === key ? 'var(--acc)' : 'var(--tx2)'};font-size:12px;padding:0 2px;white-space:nowrap;font-weight:700;cursor:pointer;font-family:inherit">${label} ${key === 'drafts' ? drafts.length : counts[key] || 0}</button>`;
 
   const onDrafts = emlFilter === 'drafts';
+  counts.stale = emlListings.filter(l => (emlSource === 'all' || l.source === emlSource) && emlIsStale(l)).length;
   const shown = emlListings.filter(emlMatches);
   let body;
   if (onDrafts) body = draftListHTML(emlQuery);
@@ -112,7 +123,8 @@ function renderEbayListings() {
       ${emlError && emlLoaded ? `<div style="font-size:12px;color:var(--dn);margin-bottom:8px">Refresh failed: ${emlEsc(emlError)}</div>` : ''}
       <input id="eml-search" type="search" placeholder="Search title, Item ID or listing #" value="${searchVal}" oninput="emlOnSearch(this.value)"
         style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:16px;font-family:inherit;margin-bottom:10px">
-      <div style="display:flex;gap:6px;margin-bottom:6px">${seg('all', 'All')}${seg('active', 'Live')}${seg('scheduled', 'Scheduled')}${seg('drafts', 'Drafts')}</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">${seg('all', 'All')}${seg('active', 'Live')}${seg('scheduled', 'Scheduled')}${seg('drafts', 'Drafts')}${seg('stale', 'Stale')}</div>
+      ${emlFilter === 'stale' ? '<div style="font-size:11px;color:var(--tx3);margin-bottom:6px">Listed 45+ days, no views in 30 days, 1 watcher or fewer</div>' : ''}
       ${hasSource && !onDrafts ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('all', 'All')}${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
       ${emlFetchedAt && !onDrafts ? `<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">Updated ${emlFmtTime(emlFetchedAt)}</div>` : ''}
       <div id="eml-list">${body}</div>
