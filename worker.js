@@ -16,6 +16,7 @@ import {
 import { handleDebugRawWatchlist } from './worker/debug.js';
 import { handleScanIndexVersion, handleScanIndexGet, handleScanIndexRebuild, handleScanIndexUpdate } from './worker/scan-index.js';
 import { handleEbayPublish, handleEbayListingStatus, handleEbayFeePreview, handleEbayDiscard } from './worker/ebay-publish.js';
+import { handleListingStats, collectListingStats } from './worker/listing-stats.js';
 import { handleDrafts } from './worker/drafts.js';
 import { lotSaleInfo } from './worker/lots.js';
 import { handleLotPublish, handleLotFeePreview, handleLotImageUpload, handleLotImage } from './worker/lot-publish.js';
@@ -62,6 +63,7 @@ const PROTECTED_ROUTES = new Set([
   'POST:/ebay-discard',
   'GET:/ebay-listing-status',
   'GET:/ebay-my-listings',
+  'GET:/listing-stats',
   'GET:/ebay-listing-detail',
   'POST:/ebay-listing-update',
   'POST:/ebay-listing-end',
@@ -80,6 +82,7 @@ export default {
       ctx.waitUntil(refreshTcgIndex(env).catch(e => console.error('tcg index:', e.message)));
       if (new Date(event.scheduledTime).getUTCMinutes() % 30 === 0) {
         ctx.waitUntil(runCardSyncJobs(env));   // eBay sales + purchases into the card database
+        ctx.waitUntil(collectListingStats(env).catch(e => console.error('listing stats:', e.message)));
         await reconcileListingTags(env);
       }
       return;
@@ -189,6 +192,7 @@ export default {
     if (path === '/ebay-fee-preview' && request.method === 'POST') return handleEbayFeePreview(request, env, cors);
     if (path === '/ebay-discard' && request.method === 'POST') return handleEbayDiscard(request, env, cors);
     if (path === '/ebay-listing-status' && request.method === 'GET') return handleEbayListingStatus(request, env, cors);
+    if (path === '/listing-stats' && request.method === 'GET') return handleListingStats(request, env, cors);
     if (path === '/ebay-my-listings' && request.method === 'GET') return handleEbayMyListings(request, env, cors);
     if (path === '/ebay-listing-detail' && request.method === 'GET') return handleEbayListingDetail(request, env, cors);
     if (path === '/ebay-listing-update' && request.method === 'POST') return handleEbayListingUpdate(request, env, cors);

@@ -55,6 +55,7 @@ async function emlLoadNow() {
     emlListings = data.listings || [];
     emlFetchedAt = data.fetchedAt || new Date().toISOString();
     emlLoaded = true;
+    lstLoadTiles();
   } catch (e) {
     emlError = e.message;
   } finally {
@@ -133,7 +134,7 @@ function emlRowHtml(l) {
       ${img}
       <div style="flex:1;min-width:0">
         <div style="font-size:14px;font-weight:600;color:var(--tx);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${emlEsc(l.title)}</div>
-        <div style="font-size:12px;color:var(--tx3);margin-top:3px">${emlSourceBadge(l.source)}${fmt}${when ? ' · ' + when : ''}${l.watchCount ? ` · ${l.watchCount} watching` : ''}</div>
+        <div style="font-size:12px;color:var(--tx3);margin-top:3px">${emlSourceBadge(l.source)}${fmt}${when ? ' · ' + when : ''}${l.status === 'active' ? ` · ${l.watchCount || 0} watching${lstTiles[l.listingId] ? ` · ${lstTiles[l.listingId].views30} views (30d)` : ''}` : ''}</div>
         ${l.sku ? `<div style="font-size:11px;color:var(--tx3);margin-top:2px">${emlEsc(l.sku)}</div>` : ''}
       </div>
       <div style="font-size:15px;font-weight:700;color:var(--tx);flex-shrink:0">$${(l.price || 0).toFixed(2)}</div>
@@ -262,9 +263,11 @@ function emlRenderSummary() {
       ${row('Item ID', emlEsc(d.sku || ''))}
     </div>
     ${desc ? `<div style="font-size:13px;color:var(--tx2);line-height:1.5;margin-top:12px;max-height:96px;overflow:hidden">${emlEsc(desc.slice(0, 400))}${desc.length > 400 ? '…' : ''}</div>` : ''}
+    <div id="lst-box" data-id="${emlEsc(d.listingId)}">${d.scheduled ? '' : '<div style="font-size:12px;color:var(--tx3);margin-top:12px">Loading stats…</div>'}</div>
     <button onclick="emlRenderEdit()" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:16px">Edit listing</button>
     ${d.url ? `<a href="${emlEsc(d.url)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;height:42px;box-sizing:border-box;border:1px solid var(--bdr2);border-radius:10px;color:var(--acc);font-size:14px;font-weight:700;text-decoration:none;margin-top:10px">View on eBay ↗</a>` : ''}
   `, 'eBay Listing');
+  if (!d.scheduled) lstShow(d.listingId);
 }
 
 function emlRenderEdit() {

@@ -2,7 +2,7 @@
 import { notifyCronFailure } from './misc.js';
 
 export const RUNAME = 'Max_Solomon-MaxSolom-MCSTra-anhpmrm';
-export const SCOPES = 'https://api.ebay.com/oauth/api_scope https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.marketing https://api.ebay.com/oauth/api_scope/commerce.identity.readonly https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly';
+export const SCOPES = 'https://api.ebay.com/oauth/api_scope https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.marketing https://api.ebay.com/oauth/api_scope/commerce.identity.readonly https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly https://api.ebay.com/oauth/api_scope/sell.analytics.readonly';
 
 export function handleAuth(env) {
   const authUrl = `https://auth.ebay.com/oauth2/authorize?client_id=${env.EBAY_CLIENT_ID}&response_type=code&redirect_uri=${RUNAME}&scope=${encodeURIComponent(SCOPES)}`;
@@ -232,7 +232,7 @@ export async function refreshAccessToken(refreshToken, env) {
       'Authorization': `Basic ${credentials}`,
       'Content-Type': 'application/x-www-form-urlencoded',
     },
-    body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}&scope=${encodeURIComponent(SCOPES)}`
+    body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
   });
   const tokens = await res.json();
   if (!tokens.access_token) return null;

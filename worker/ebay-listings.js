@@ -102,7 +102,7 @@ async function fetchListPage(token, listTag, page) {
   return { items, pages };
 }
 
-async function fetchList(token, listTag) {
+export async function fetchSellingList(token, listTag) {
   const first = await fetchListPage(token, listTag, 1);
   if (first.error) return first;
   const items = [...first.items];
@@ -133,7 +133,7 @@ export async function handleEbayMyListings(request, env, cors) {
   try {
     const token = await getAccessToken(env);
     if (!token) return json({ error: 'not_authenticated', authUrl: '/auth' }, 401, cors);
-    const [scheduled, active, appSkus] = await Promise.all([fetchList(token, 'ScheduledList'), fetchList(token, 'ActiveList'), fetchAppSkus(token).catch(() => null)]);
+    const [scheduled, active, appSkus] = await Promise.all([fetchSellingList(token, 'ScheduledList'), fetchSellingList(token, 'ActiveList'), fetchAppSkus(token).catch(() => null)]);
     if (scheduled.error) return json({ error: scheduled.error }, 502, cors);
     if (active.error) return json({ error: active.error }, 502, cors);
     const seen = new Set();
