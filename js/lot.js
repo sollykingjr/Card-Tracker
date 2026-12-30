@@ -129,14 +129,21 @@ function lotCollect() {
 }
 
 // ── 2) Group photos ──
-function lotLoadImage(itemId, side) {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = `${WORKER_URL}/card-image/${encodeURIComponent(itemId)}-${side}.jpg`;
-  });
+// A scan can fail to load once (slow Drive, stale browser copy), so retry with a fresh address
+async function lotLoadImage(itemId, side) {
+  const url = `${WORKER_URL}/card-image/${encodeURIComponent(itemId)}-${side}.jpg`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, attempt * 1000));
+    const img = await new Promise(resolve => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = attempt ? `${url}?retry=${Date.now()}` : url;
+    });
+    if (img) return img;
+  }
+  return null;
 }
 
 // Up to 8 cards. Each card keeps the same spot on the front and back pages.
@@ -152,7 +159,7 @@ async function lotGroupPhoto(list, side) {
   g.fillRect(0, 0, canvas.width, canvas.height);
   const imgs = await Promise.all(list.map(c => lotLoadImage(c.itemId, side)));
   imgs.forEach((img, i) => {
-    if (!img) throw new Error(`No ${side} scan for ${lotName(list[i])}`);
+    if (!img) throw new Error(`Couldn't load the ${side} scan for ${lotName(list[i])}. Tap Build again.`);
     const scale = Math.min(W / img.naturalWidth, H / img.naturalHeight);
     const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
     const row = Math.floor(i / cols);
