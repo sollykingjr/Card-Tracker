@@ -1,7 +1,7 @@
 // ── search-alerts.js — eBay search building, cron jobs, digests, run/mark-seen
 import { notifyCronFailure } from './misc.js';
 import { listBuyList, listRecentEvList } from './prospect-current.js';
-import { builtInWatchSearches } from './prospect-watch.js';
+import { builtInWatchSearches, WATCH_BIN_KEY, WATCH_AUCTION_KEY } from './prospect-watch.js';
 
 export function buildEbaySearchUrl(search, offset) {
   const filters = [];
@@ -602,54 +602,6 @@ export async function sendPlayerDigestNotification(env) {
   }
 }
 
-// ── [15] handlePlayerDigest ───────────────────────────────────────────────────
-export async function handlePlayerDigest(request, env, cors) {
-  try {
-    const url = new URL(request.url);
-    const key = url.searchParams.get('key');
-    if (!key) return new Response('Missing key', { status: 400, headers: cors });
-
-    const existing = await env.CACHE.get(key);
-    const items = existing ? JSON.parse(existing) : [];
-
-    let html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>New Listings</title>
-<style>
-  body { font-family: -apple-system, sans-serif; background: #0f0f0f; color: #eee; padding: 16px; max-width: 600px; margin: 0 auto; }
-  h1 { font-size: 18px; color: #fff; margin-bottom: 4px; }
-  .count { color: #888; font-size: 13px; margin-bottom: 24px; }
-  .item { padding: 12px 0; border-bottom: 1px solid #1a1a1a; }
-  .title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
-  .meta { font-size: 13px; color: #888; margin-bottom: 6px; }
-  .price { font-size: 15px; color: #4ade80; font-family: monospace; }
-  a { color: #60a5fa; text-decoration: none; font-size: 13px; }
-  .empty { color: #555; font-size: 14px; padding: 16px 0; }
-</style></head><body>
-<h1>🔍 New Listings</h1>
-<div class="count">${items.length} listing${items.length !== 1 ? 's' : ''}</div>
-${!key.includes('_archive') ? `<a href="/player-digest?key=${key}_archive" style="display:inline-block;margin-bottom:16px;color:#60a5fa;font-size:13px;">View 7-day archive →</a>` : `<a href="/player-digest?key=${key.replace('_archive','')}" style="display:inline-block;margin-bottom:16px;color:#60a5fa;font-size:13px;">← View today only</a>`}`;
-
-    if (items.length === 0) {
-      html += `<div class="empty">No listings found.</div>`;
-    } else {
-      for (const item of items) {
-        const date = new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        html += `<div class="item">
-          <div class="title">${item.title}</div>
-          <div class="meta">${item.type} · ${date}</div>
-          <div class="price">$${item.price}</div>
-          <a href="${item.url}" target="_blank">View on eBay →</a>
-        </div>`;
-      }
-    }
-
-    html += `</body></html>`;
-    return new Response(html, { headers: { ...cors, 'Content-Type': 'text/html; charset=utf-8' } });
-  } catch(e) {
-    return new Response(`Error: ${e.message}`, { status: 500, headers: cors });
-  }
-}
-
 // ── [17] clearPlayerDigests ───────────────────────────────────────────────────
 export async function clearPlayerDigests(env) {
   const saved = await env.CACHE.get('player_search_alerts');
@@ -748,6 +700,13 @@ export async function handleMarkSeen(request, env, cors) {
   }
 }
 
+async function isDigestKey(env, key) {
+  const saved = JSON.parse(await env.CACHE.get('player_search_alerts') || '{}');
+  const list = Array.isArray(saved) ? saved : [...(saved.groups || []), ...(saved.searches || [])];
+  const keys = [...list.map(x => x.digestKey), WATCH_BIN_KEY, WATCH_AUCTION_KEY].filter(Boolean);
+  return keys.some(k => key === k || key === k + '_archive');
+}
+
 export async function handlePlayerDigestJson(request, env, cors) {
   try {
     const url = new URL(request.url);
@@ -756,7 +715,8 @@ export async function handlePlayerDigestJson(request, env, cors) {
       status: 400, headers: { ...cors, 'Content-Type': 'application/json' }
     });
 
-    const existing = await env.CACHE.get(key);
+    // Only search-result lists can be read here; KV also holds tokens and other private data.
+    const existing = (await isDigestKey(env, key)) ? await env.CACHE.get(key) : null;
     const items = existing ? JSON.parse(existing) : [];
 
     return new Response(JSON.stringify({ items, count: items.length }), {

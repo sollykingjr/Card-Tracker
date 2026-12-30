@@ -5,7 +5,7 @@ import { handleAuth, handleCallback, handleWatchlist, handleSaveTitle, handleAdd
 import { reconcileListingTags } from './worker/ebay-selling.js';
 import {
   checkPlayerSearches, checkNightlySearches, sendPlayerDigestNotification, clearPlayerDigests,
-  handlePlayerDigest, handlePlayerDigestJson, handleSearchAlertsGet, handleSearchAlertsPost,
+  handlePlayerDigestJson, handleSearchAlertsGet, handleSearchAlertsPost,
   handleMarkSeen, handleMarkSeenUrls, handleRunSearch
 } from './worker/search-alerts.js';
 import {
@@ -151,7 +151,6 @@ export default {
     if (path === '/save-title') return handleSaveTitle(request, env, cors);
     if (path === '/test-promotions') return handleTestPromotions(env, cors);
     if (path === '/daily-stats') return handleDailyStats(env, cors);  
-    if (path === '/player-digest') return handlePlayerDigest(request, env, cors);
     if (path === '/player-digest-json') return handlePlayerDigestJson(request, env, cors);
     if (path === '/prospect-watch-settings') return handleWatchSettings(request, env, cors);
     if (path === '/search-alerts' && request.method === 'GET') return handleSearchAlertsGet(env, cors);
