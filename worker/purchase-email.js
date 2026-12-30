@@ -33,9 +33,12 @@ export function parsePurchaseEmail(body) {
     // The title is whatever sits between the previous card's guarantee line and "Price:"
     let j = i - 1;
     const title = [];
-    while (j >= from && title.length < 3 && !/^\S{1,10}\.$|Money Back Guarantee|order details|shipping updates|different shipments|United States/i.test(lines[j])) title.unshift(lines[j--]);
+    while (j >= from && title.length < 3 && !/^\S{1,10}\.$|Money Back Guarantee|order details|shipping updates|different shipments|let you know|United States/i.test(lines[j])) title.unshift(lines[j--]);
     from = i + 1;
-    cards.push({ title: title.join(' ').slice(0, 200), itemId: item[1], priceC: cents(price[1]), order: order[1], seller: seller?.[1] || '' });
+    // "$7.00 (4 x $1.75)" is four cards at $1.75
+    const multi = block.match(/\(\s*(\d{1,3})\s*x\s*(\$[\d,]+\.\d{2})\s*\)/i);
+    const card = { title: title.join(' ').slice(0, 200), itemId: item[1], priceC: cents(multi ? multi[2] : price[1]), order: order[1], seller: seller?.[1] || '' };
+    for (let q = multi ? +multi[1] : 1; q > 0; q--) cards.push({ ...card });
   });
   const at = text.search(/Order total:/i);
   const totals = at < 0 ? '' : text.slice(at);
@@ -48,12 +51,18 @@ export function parsePurchaseEmail(body) {
     taxC: tax ? cents(tax[1]) : 0, totalC: total ? cents(total[1]) : null };
 }
 
-// Shipping is split evenly over every card in the order; tax follows each card's price plus shipping.
+// Coupons and discounts: whatever the total charged falls short of items + shipping + tax
+export const discountC = o => o.totalC == null ? 0 : Math.max(0, o.subtotalC + o.shippingC + o.taxC - o.totalC);
+
+// A discount comes off item prices in proportion (as eBay reports them), shipping is split evenly
+// over every card in the order, and tax follows each card's price plus shipping.
 export function splitCosts(o) {
   const each = Math.floor(o.shippingC / o.itemCount);
+  const off = discountC(o);
   return o.cards.map(c => {
-    const tax = Math.round(o.taxC * (c.priceC + o.shippingC / o.itemCount) / (o.subtotalC + o.shippingC || 1));
-    return { ...c, shipC: each, taxC: tax };
+    const price = c.priceC - Math.round(off * c.priceC / (o.subtotalC || 1));
+    const tax = Math.round(o.taxC * (price + o.shippingC / o.itemCount) / (o.subtotalC - off + o.shippingC || 1));
+    return { ...c, priceC: price, shipC: each, taxC: tax };
   });
 }
 
@@ -79,7 +88,7 @@ async function compare(env, o) {
   const importTax = rows.reduce((s, r) => s + r.tax_cents, 0);
   if (imported === o.itemCount && importTax !== o.taxC) notes.push(`Order tax: email ${money(o.taxC)}, import ${money(importTax)}`);
   if (imported && imported !== o.itemCount) notes.push(`Card count: email says ${o.itemCount}, import has ${imported}`);
-  if (o.totalC != null && o.subtotalC + o.shippingC + o.taxC !== o.totalC) notes.push('Email totals don’t add up (discount or credit?)');
+  if (discountC(o)) notes.push(`${money(discountC(o))} discount taken off item prices`);
   const missing = o.itemCount - o.cards.length;
   if (missing > 0) notes.push(`Email lists ${o.cards.length} of ${o.itemCount}; ${missing} missing (${money(o.subtotalC - o.cards.reduce((s, c) => s + c.priceC, 0))})`);
   const status = !found ? 'Waiting for the current import' : `${agree} of ${o.cards.length} listed cards match`;

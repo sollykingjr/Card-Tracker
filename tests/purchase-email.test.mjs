@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { parsePurchaseEmail, handlePurchaseEmail } from '../worker/purchase-email.js';
+import { splitCosts, parsePurchaseEmail, handlePurchaseEmail } from '../worker/purchase-email.js';
 
 // Made-up order: 3 cards, 2 listed
 const card = (title, price, item) => `${title}\n \nPrice:\n${price}\n\nItem ID:\n${item}\n\nOrder number:\n11-11111-11111\n\nSeller:\nshop1\nShop One LLC\n1 Road\nUnited States\n\neBay Money Back Guarantee eBay Money Back Guarantee\n`;
@@ -41,4 +41,8 @@ assert.equal(after.length, 1);
 assert.equal(after[0].status, '3 of 3 listed cards match');
 assert.ok(!after[0].notes.some(n => /missing|count/i.test(n)));
 assert.equal((await call('POST', { page: { order: 'x' } })).error, 'unreadable order page');
+// quantity on one line, free shipping and a coupon (laid out like a real email)
+const q = parsePurchaseEmail(`Your order details\nWe'll let you know when your order has shipped.\nSome Card QTY\nPrice:\n$7.00 (4 x $1.75)\nItem ID:\n444444444444\nOrder number:\n22-22222-22222\nSeller:\nshop2\neBay Money Back Guarantee\nOrder total:\nSubtotal (4 items)\t$7.00\nShipping\tFree\nSales tax\t$0.53\nCoupons, discounts, gift cards\t− $1.08\nTotal charged to paypal icon\t$6.45`);
+assert.deepEqual([q.cards.length, q.itemCount, q.shippingC, q.cards[0].title], [4, 4, 0, 'Some Card QTY']);
+assert.deepEqual(splitCosts(q).map(c => [c.priceC, c.taxC]), Array(4).fill([148, 13]));
 console.log('purchase-email: all passed');
