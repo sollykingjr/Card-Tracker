@@ -33,7 +33,7 @@ function renderSettings() {
           Reconnect if you get an "eBay connection expired" notification, or after the app asks for new eBay permissions.
           It opens eBay to sign in, then sends you back.
         </div>
-        <a href="${WORKER_URL}/auth" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;font-family:inherit">Connect eBay</a>
+        <a href="#" onclick="connectEbay(event)" style="display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;font-family:inherit">Connect eBay</a>
       </div>
     </div>`;
 }

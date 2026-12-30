@@ -1,7 +1,7 @@
 // ── worker.js — entry point: router + imports
 import { handleEbayDeletion } from './worker/ebay-deletion.js';
 import { notifyCronFailure, handleDailyStats, sendDailyStatsNotification, handleTestPromotions, handleSbDataGet, handleSbDataPost, handleRateLimitCheck, handleMarketplaceInsightsTest } from './worker/misc.js';
-import { handleAuth, handleCallback, handleWatchlist, handleSaveTitle, handleAddToWatch, handleRemoveFromWatch, refreshWatchlistCache } from './worker/ebay-watchlist.js';
+import { handleAuthUrl, handleCallback, handleWatchlist, handleSaveTitle, handleAddToWatch, handleRemoveFromWatch, refreshWatchlistCache } from './worker/ebay-watchlist.js';
 import { reconcileListingTags } from './worker/ebay-selling.js';
 import {
   checkPlayerSearches, checkNightlySearches, sendPlayerDigestNotification, clearPlayerDigests,
@@ -34,6 +34,7 @@ import { handleTcgMatch, handleTcgPick, handleTcgHistory, handleTcgIndex, refres
 
 // ── Main router ───────────────────────────────────────────────────────────────
 const PROTECTED_ROUTES = new Set([
+  'GET:/auth-url',
   'POST:/save-title',
   'POST:/run-search',
   'POST:/search-alerts',
@@ -145,7 +146,7 @@ export default {
     if (path === '/ebay-lot-publish' && request.method === 'POST') return handleLotPublish(request, env, cors);
     if (path === '/ebay-lot-fee-preview' && request.method === 'POST') return handleLotFeePreview(request, env, cors);
     if (path === '/ebay-account-deletion') return handleEbayDeletion(request, env); // public: eBay calls it, signature-checked
-    if (path === '/auth') return handleAuth(env);
+    if (path === '/auth-url' && request.method === 'GET') return handleAuthUrl(env, cors);
     if (path === '/callback') return handleCallback(request, env);
     if (path === '/watchlist') return handleWatchlist(request, env, cors);
     if (path === '/save-title') return handleSaveTitle(request, env, cors);

@@ -28,7 +28,7 @@ async function loadWatchlist(force = false) {
       document.getElementById('list').innerHTML = `
         <div style="text-align:center;padding:40px 20px">
           <div style="font-size:14px;color:var(--tx2);margin-bottom:16px">eBay connection expired</div>
-          <a href="${WORKER_URL}/auth" target="_blank" style="display:inline-block;padding:10px 20px;background:var(--acc);color:#fff;border-radius:10px;font-size:14px;font-weight:500;text-decoration:none">Connect eBay</a>
+          <a href="#" onclick="connectEbay(event)" style="display:inline-block;padding:10px 20px;background:var(--acc);color:#fff;border-radius:10px;font-size:14px;font-weight:500;text-decoration:none">Connect eBay</a>
         </div>`;
       document.getElementById('cntlbl').textContent = 'Not connected';
       return;

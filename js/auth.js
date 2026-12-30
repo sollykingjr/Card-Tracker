@@ -40,6 +40,21 @@
     }));
   }
 
+  // Connect eBay button: fetch the one-time sign-in address, then open it.
+  window.connectEbay = async e => {
+    e.preventDefault();
+    const tab = window.open('', '_blank'); // opened on the tap itself, or Safari blocks it
+    try {
+      const res = await fetch(WORKER + 'auth-url', { headers: typeof APP_KEY === 'undefined' ? {} : { 'X-App-Key': APP_KEY } });
+      const { url } = await res.json();
+      if (!url) throw new Error('not allowed');
+      if (tab) tab.location = url; else location.href = url;
+    } catch (err) {
+      if (tab) tab.close();
+      alert('Could not start the eBay sign-in. Check your app key and try again.');
+    }
+  };
+
   window.fetch = async (input, init = {}) => {
     const url = String(input && input.url ? input.url : input);
     if (!url.startsWith(WORKER)) return real(input, init);

@@ -4,9 +4,13 @@ import { notifyCronFailure } from './misc.js';
 export const RUNAME = 'Max_Solomon-MaxSolom-MCSTra-anhpmrm';
 export const SCOPES = 'https://api.ebay.com/oauth/api_scope https://api.ebay.com/oauth/api_scope/sell.inventory https://api.ebay.com/oauth/api_scope/sell.marketing https://api.ebay.com/oauth/api_scope/commerce.identity.readonly https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly https://api.ebay.com/oauth/api_scope/sell.analytics.readonly';
 
-export function handleAuth(env) {
-  const authUrl = `https://auth.ebay.com/oauth2/authorize?client_id=${env.EBAY_CLIENT_ID}&response_type=code&redirect_uri=${RUNAME}&scope=${encodeURIComponent(SCOPES)}`;
-  return Response.redirect(authUrl, 302);
+// GET /auth-url (app key required) -> eBay's sign-in address with a one-time code.
+// /callback only accepts a sign-in that brings that code back, so nobody else can connect an account.
+export async function handleAuthUrl(env, cors) {
+  const state = crypto.randomUUID();
+  await env.CACHE.put(`oauth-state:${state}`, '1', { expirationTtl: 600 });
+  const authUrl = `https://auth.ebay.com/oauth2/authorize?client_id=${env.EBAY_CLIENT_ID}&response_type=code&redirect_uri=${RUNAME}&scope=${encodeURIComponent(SCOPES)}&state=${state}`;
+  return new Response(JSON.stringify({ url: authUrl }), { headers: { ...cors, 'Content-Type': 'application/json' } });
 }
 
 // ── [4] handleCallback ────────────────────────────────────────────────────────
@@ -14,6 +18,13 @@ export async function handleCallback(request, env) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
   if (!code) return new Response('No code received.', { status: 400 });
+
+  const state = url.searchParams.get('state') || '';
+  const stateKey = `oauth-state:${state}`;
+  if (!/^[0-9a-f-]{36}$/.test(state) || !(await env.CACHE.get(stateKey))) {
+    return new Response('This sign-in link has expired. Start again from Connect eBay in the app.', { status: 403 });
+  }
+  await env.CACHE.delete(stateKey);
 
   const credentials = btoa(`${env.EBAY_CLIENT_ID}:${env.EBAY_CLIENT_SECRET}`);
   const body = `grant_type=authorization_code&code=${encodeURIComponent(code)}&redirect_uri=${RUNAME}`;
