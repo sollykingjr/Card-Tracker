@@ -152,7 +152,10 @@ async function lotGroupPhoto(list, side) {
     if (!img) throw new Error(`No ${side} scan for ${lotName(list[i])}`);
     const scale = Math.min(W / img.naturalWidth, H / img.naturalHeight);
     const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
-    g.drawImage(img, GAP + (i % cols) * (W + GAP) + (W - w) / 2, GAP + Math.floor(i / cols) * (H + GAP) + (H - h) / 2, w, h);
+    const row = Math.floor(i / cols);
+    const inRow = Math.min(cols, list.length - row * cols);
+    const indent = (cols - inRow) * (W + GAP) / 2;   // a short last row sits in the middle
+    g.drawImage(img, indent + GAP + (i % cols) * (W + GAP) + (W - w) / 2, GAP + row * (H + GAP) + (H - h) / 2, w, h);
   });
   return new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('could not make the group photo')), 'image/jpeg', 0.9));
 }
