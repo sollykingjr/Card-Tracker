@@ -18,7 +18,7 @@ async function lstLoadTiles() {
       // Redraw the page so the Stale count fills in, but not out from under someone typing a search
       const list = document.getElementById('eml-list');
       if (document.activeElement?.id !== 'eml-search') renderEbayListings();
-      else if (list && emlFilter !== 'drafts') list.innerHTML = emlListings.filter(emlMatches).map(emlRowHtml).join('') || list.innerHTML;
+      else if (list && emlFilter !== 'drafts') list.innerHTML = emlShown().map(emlRowHtml).join('') || list.innerHTML;
     }
   } catch (e) { /* tiles just show without views */ }
 }

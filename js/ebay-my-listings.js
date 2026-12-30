@@ -10,6 +10,28 @@ let emlFetchedAt = null;
 let emlFilter = 'all';     // 'all' | 'active' | 'scheduled' | 'drafts' | 'stale'
 let emlSource = 'all';     // 'all' | 'app' | 'trading' (where it was posted)
 let emlQuery = '';
+let emlSort = '';          // '' = the order eBay sends (scheduled first)
+const emlTime = v => Date.parse(v) || 0;
+const EML_SORTS = {
+  '': ['Default order', null],
+  newest: ['Newest listed', (a, b) => emlTime(b.startTime) - emlTime(a.startTime)],
+  oldest: ['Oldest listed', (a, b) => emlTime(a.startTime) - emlTime(b.startTime)],
+  ending: ['Ending soonest', (a, b) => (emlTime(a.endTime) || Infinity) - (emlTime(b.endTime) || Infinity)],
+  priceUp: ['Price: low to high', (a, b) => a.price - b.price],
+  priceDown: ['Price: high to low', (a, b) => b.price - a.price],
+  title: ['Title A–Z', (a, b) => a.title.localeCompare(b.title)],
+  watchers: ['Most watchers', (a, b) => (b.watchCount || 0) - (a.watchCount || 0)],
+  views: ['Most views (30d)', (a, b) => (lstTiles[b.listingId]?.views30 ?? -1) - (lstTiles[a.listingId]?.views30 ?? -1)]
+};
+// What the list shows: filtered, then sorted
+function emlShown() {
+  const shown = emlListings.filter(emlMatches), by = EML_SORTS[emlSort][1];
+  return by ? shown.sort(by) : shown;
+}
+function emlSetSort(v) {
+  emlSort = v;
+  renderEbayListings();
+}
 let emlBanner = '';
 let emlDetail = null;      // listing being edited (from /ebay-listing-detail)
 let emlLoadPromise = null;
@@ -104,7 +126,7 @@ function renderEbayListings() {
 
   const onDrafts = emlFilter === 'drafts';
   counts.stale = emlListings.filter(l => (emlSource === 'all' || l.source === emlSource) && emlIsStale(l)).length;
-  const shown = emlListings.filter(emlMatches);
+  const shown = emlShown();
   let body;
   if (onDrafts) body = draftListHTML(emlQuery);
   else if (emlLoading && !emlLoaded) body = '<div class="spin"><div class="spin-ring"></div>Loading your eBay listings…</div>';
@@ -127,6 +149,7 @@ function renderEbayListings() {
       ${emlFilter === 'stale' ? '<div style="font-size:11px;color:var(--tx3);margin-bottom:6px">Listed 45+ days, no views in 30 days, 1 watcher or fewer</div>' : ''}
       ${hasSource && !onDrafts ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('all', 'All')}${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
       ${emlFetchedAt && !onDrafts ? `<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">Updated ${emlFmtTime(emlFetchedAt)}</div>` : ''}
+      ${!onDrafts ? `<select aria-label="Sort" onchange="emlSetSort(this.value)" style="width:100%;box-sizing:border-box;height:36px;padding:0 10px;border:1px solid var(--bdr2);border-radius:9px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit;margin-bottom:10px">${Object.entries(EML_SORTS).map(([k, [label]]) => `<option value="${k}" ${k === emlSort ? 'selected' : ''}>${k ? 'Sort: ' : ''}${label}</option>`).join('')}</select>` : ''}
       <div id="eml-list">${body}</div>
     </div>`;
 }
@@ -177,7 +200,7 @@ const emlOnSearch = debounce(v => {
   const list = document.getElementById('eml-list');
   if (!list) return;
   if (emlFilter === 'drafts') { list.innerHTML = draftListHTML(emlQuery); return; }
-  const shown = emlListings.filter(emlMatches);
+  const shown = emlShown();
   list.innerHTML = shown.length ? shown.map(emlRowHtml).join('') : `<div style="padding:24px 0;text-align:center;color:var(--tx3);font-size:14px">No listings match</div>`;
 }, 150);
 
