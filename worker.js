@@ -16,6 +16,7 @@ import {
 import { handleDebugRawWatchlist } from './worker/debug.js';
 import { handleScanIndexVersion, handleScanIndexGet, handleScanIndexRebuild, handleScanIndexUpdate } from './worker/scan-index.js';
 import { handleEbayPublish, handleEbayListingStatus, handleEbayFeePreview, handleEbayDiscard } from './worker/ebay-publish.js';
+import { handleLotPublish, handleLotFeePreview, handleLotImageUpload, handleLotImage } from './worker/lot-publish.js';
 import { handleEbayMyListings, handleEbayListingDetail, handleEbayListingUpdate, handleEbayListingEnd } from './worker/ebay-listings.js';
 import { handleCardDb, runCardSyncJobs, runBackupJob } from './worker/card-db.js';
 import { handleProspects } from './worker/prospects.js';
@@ -46,6 +47,9 @@ const PROTECTED_ROUTES = new Set([
   'POST:/card-est',
   'POST:/comc-pulled',
   'POST:/ebay-publish',
+  'POST:/ebay-lot-publish',
+  'POST:/ebay-lot-fee-preview',
+  'POST:/lot-image',
   'POST:/scan-index-rebuild',
   'POST:/scan-index-update',
   'POST:/ebay-fee-preview',
@@ -124,6 +128,10 @@ export default {
     }
 
     if (path.startsWith('/card-image/')) return handleCardImage(request, env, cors);
+    if (path.startsWith('/lot-image/')) return handleLotImage(request, env, cors);
+    if (path === '/lot-image' && request.method === 'POST') return handleLotImageUpload(request, env, cors);
+    if (path === '/ebay-lot-publish' && request.method === 'POST') return handleLotPublish(request, env, cors);
+    if (path === '/ebay-lot-fee-preview' && request.method === 'POST') return handleLotFeePreview(request, env, cors);
     if (path === '/auth') return handleAuth(env);
     if (path === '/callback') return handleCallback(request, env);
     if (path === '/watchlist') return handleWatchlist(request, env, cors);

@@ -6,13 +6,13 @@ import { fetchLiveListings } from './ebay-selling.js';
 
 const API = 'https://api.ebay.com/sell/inventory/v1';
 export const MARKETPLACE = 'EBAY_US';
-const LOCATION_KEY = 'home-10022';
+export const LOCATION_KEY = 'home-10022';
 const MAX_SCHEDULE_MS = 21 * 24 * 60 * 60 * 1000;
 
 // Business policies — IDs are the ones already shown in the app's shipping dropdown.
-const RETURN_POLICY_ID = '238602691017';  // Mascot - No returns accepted
-const PAYMENT_POLICY_ID = '239080495017';         // eBay Managed Payments BIN (immediate pay — fixed price only)
-const AUCTION_PAYMENT_POLICY_ID = '242811229017'; // eBay Managed Payments Auction NO BIN
+export const RETURN_POLICY_ID = '238602691017';  // Mascot - No returns accepted
+export const PAYMENT_POLICY_ID = '239080495017';         // eBay Managed Payments BIN (immediate pay — fixed price only)
+export const AUCTION_PAYMENT_POLICY_ID = '242811229017'; // eBay Managed Payments Auction NO BIN
 
 // Package weight/size per shipping policy (decimals are allowed in this API).
 const PWE_PACKAGE = {
@@ -87,7 +87,7 @@ export function stepError(step, r) {
 }
 
 // Creates the single ship-from location the first time it's needed.
-async function ensureLocation(token) {
+export async function ensureLocation(token) {
   const got = await ebay(token, 'GET', `/location/${LOCATION_KEY}`);
   if (got.ok) return null;
   const created = await ebay(token, 'POST', `/location/${LOCATION_KEY}`, {
@@ -190,7 +190,7 @@ async function getPromoCampaignId(token, env) {
   return { id };
 }
 
-async function promoteListing(token, env, listingId, rate) {
+export async function promoteListing(token, env, listingId, rate) {
   const camp = await getPromoCampaignId(token, env);
   if (camp.error) return camp;
   const ad = await mkt(token, 'POST', `/ad_campaign/${camp.id}/ad`, { listingId, bidPercentage: rate });
@@ -219,7 +219,7 @@ export function buildInventoryItem(l, itemId, shippingPolicyId, cond, imageSides
 
 // ── Is this card live or scheduled on eBay right now? ──
 // Ended / unsold listings count as 'none' so a card can be reposted.
-function offerState(o) {
+export function offerState(o) {
   if (!o || o.status !== 'PUBLISHED') return 'none';
   const ls = o.listing && o.listing.listingStatus;
   if (ls === 'ENDED' || ls === 'EBAY_ENDED' || ls === 'INACTIVE') return 'ended';
@@ -300,6 +300,15 @@ async function prepareListing(env, body) {
   }
   if (status.state === 'unknown') {
     return fail(502, { error: `couldn't confirm with eBay that this card isn't already listed (${status.error})`, step: 'precheck' });
+  }
+
+  const inLots = (await env.DB.prepare(`SELECT lot_id FROM lot_cards WHERE item_id = ?`).bind(itemId).all()).results;
+  for (const row of inLots) {
+    const r = await ebay(token, 'GET', `/offer?sku=${encodeURIComponent(row.lot_id)}&marketplace_id=${MARKETPLACE}`);
+    if (!r.ok && r.status !== 404) return fail(502, { error: "couldn't check this card's lot on eBay", step: 'precheck' });
+    if (['active', 'scheduled'].includes(offerState(r.ok ? (r.data.offers || [])[0] : null))) {
+      return fail(409, { error: 'card is in a listed lot', step: 'precheck' });
+    }
   }
 
   const locErr = await ensureLocation(token);

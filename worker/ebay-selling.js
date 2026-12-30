@@ -1,4 +1,5 @@
 // ── ebay-selling.js — GetMyeBaySelling polling + tag reconciliation
+import { isLotSku, lotMembers } from './lots.js';
 import { refreshAccessToken } from './ebay-watchlist.js';
 
 async function getSellingToken(env) {
@@ -118,6 +119,15 @@ export async function fetchMyeBaySelling(env) {
   });
 }
 
+async function expandLots(env, skus) {
+  const out = new Set();
+  for (const sku of skus) {
+    if (!isLotSku(sku)) { out.add(sku); continue; }
+    for (const m of await lotMembers(env, sku)) out.add(m.item_id);
+  }
+  return [...out];
+}
+
 export async function reconcileListingTags(env) {
   const getTags = async (itemId) => {
     const existing = await env.CACHE.get(`card-meta:${itemId}`, { type: 'json' });
@@ -169,8 +179,12 @@ export async function reconcileListingTags(env) {
     await env.CACHE.put(MIGRATION_FLAG, new Date().toISOString());
   }
 
-  const { active, sold, unsold, error } = await fetchMyeBaySelling(env);
-  if (error) return { error };
+  const listings = await fetchMyeBaySelling(env);
+  if (listings.error) return { error: listings.error };
+  // A lot's Custom Label stands for every card in it
+  const active = await expandLots(env, listings.active);
+  const sold = await expandLots(env, listings.sold);
+  const unsold = await expandLots(env, listings.unsold);
 
   const prevActive = await listIds('listing-state:');
 
