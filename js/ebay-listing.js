@@ -136,11 +136,44 @@ function ebayRenderActionFields(l) {
     </div>
     <div id="el-schedule-wrap" style="margin-bottom:12px;display:${action === 'scheduled' ? 'block' : 'none'}">
       <div style="${labelStyle}">Start Time (max 3 weeks out)</div>
+      ${ebayPresetButtons('el-schedule')}
       <input type="datetime-local" id="el-schedule" value="${(action === 'scheduled' && (l.schedule || ebayDefaultScheduleValue())) || ''}" min="${min}" max="${max}" style="${inputStyle}">
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
-        ${[[-60, '−1 hr'], [-1, '−1 min'], [1, '+1 min'], [60, '+1 hr']].map(([m, label]) =>
-          `<button type="button" onclick="ebayNudgeSchedule(${m})" style="height:34px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${label}</button>`).join('')}
-      </div>
+      ${ebayNudgeButtons('el-schedule')}
+    </div>`;
+}
+
+// Shortcuts to 8 PM on a coming day. Friday–Sunday mean the next one that hasn't passed (today counts).
+const EBAY_PRESETS = [['Tomorrow', null], ['Friday', 5], ['Saturday', 6], ['Sunday', 0]];
+function ebayPresetValue(day) {
+  const d = new Date();
+  d.setHours(20, 0, 0, 0);
+  if (day === null) d.setDate(d.getDate() + 1);
+  else {
+    d.setDate(d.getDate() + (day - d.getDay() + 7) % 7);
+    if (d.getTime() <= Date.now() + 5 * 60 * 1000) d.setDate(d.getDate() + 7);
+  }
+  return ebayLocalInputValue(d);
+}
+const EBAY_SCHED_BTN = 'height:34px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;padding:0 4px';
+function ebayPresetButtons(inputId) {
+  return `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">
+      ${EBAY_PRESETS.map(([label, day]) => `<button type="button" onclick="document.getElementById('${inputId}').value=ebayPresetValue(${day})" style="${EBAY_SCHED_BTN}">${label} 8 PM</button>`).join('')}
+      <button type="button" onclick="ebayCustomSchedule('${inputId}')" style="${EBAY_SCHED_BTN}">Custom</button>
+    </div>`;
+}
+// Custom keeps whatever is already set, so a preset can be adjusted from there
+function ebayCustomSchedule(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input.value) input.value = ebayDefaultScheduleValue();
+  input.focus();
+  try { input.showPicker(); } catch (e) { /* not supported everywhere */ }
+}
+function ebayNudgeButtons(inputId) {
+  return `
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
+      ${[[-60, '−1 hr'], [-1, '−1 min'], [1, '+1 min'], [60, '+1 hr']].map(([m, label]) =>
+        `<button type="button" onclick="ebayNudgeSchedule(${m}, '${inputId}')" style="${EBAY_SCHED_BTN}">${label}</button>`).join('')}
     </div>`;
 }
 
@@ -164,8 +197,8 @@ function ebayToggleScheduleField() {
 }
 
 // +/- buttons: shift the start time by N minutes (spreads auction end times).
-function ebayNudgeSchedule(minutes) {
-  const input = document.getElementById('el-schedule');
+function ebayNudgeSchedule(minutes, inputId = 'el-schedule') {
+  const input = document.getElementById(inputId);
   if (!input) return;
   const base = input.value ? new Date(input.value) : new Date(ebayDefaultScheduleValue());
   if (isNaN(base)) return;

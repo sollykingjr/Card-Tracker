@@ -84,7 +84,7 @@ function draftOpen(draftId) {
   if (!photos || found.length !== d.itemIds.length) { lotOpen(); return; }
   lotDraft.photos = photos;
   lotDraft.urls = [];
-  photos.forEach(p => { if ('group' in p) lotDraft.urls[p.group] = `${WORKER_URL}/lot-image/${d.data.lotId}-${p.group}.jpg`; });
+  photos.forEach(p => { if ('group' in p) lotDraft.urls[p.group] = `${WORKER_URL}/lot-image/${d.data.lotId}-${p.group}.jpg?t=${Date.now()}`; });
   document.getElementById('mwrap').classList.add('on');
   lotDiscard();
   lotReview();

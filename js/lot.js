@@ -73,18 +73,83 @@ function lotDefaultForm(list) {
   };
 }
 
+// Brings the draft in line with the pick list. Typed details survive adding, removing or reordering
+// cards; a title or description that was never edited is rewritten to match.
+function lotSync(list) {
+  const key = list.map(c => c.itemId).join();
+  if (lotDraft && lotDraft.key === key) return;
+  const old = lotDraft, oldIds = old && old.key ? old.key.split(',') : [];
+  const keep = oldIds.some(id => lotIds.includes(id));
+  const rand = crypto.getRandomValues(new Uint32Array(2));
+  // Any change gets a new lot ID, so rebuilt group photos never share an address with the old ones
+  const lotId = 'LOT-' + `${rand[0]}${rand[1]}`.padEnd(12, '0').slice(0, 12);
+  if (!keep) { lotDraft = { key, lotId, form: lotDefaultForm(list), picks: lotDefaultPicks(list) }; return; }
+  const before = lotDefaultForm(oldIds.map(id => cards.find(c => c.itemId === id)).filter(Boolean)), after = lotDefaultForm(list);
+  const form = { ...old.form };
+  for (const k of ['title', 'description']) if (form[k] === before[k]) form[k] = after[k];
+  const picks = new Set([...old.picks].filter(id => lotIds.includes(id)));
+  for (const c of list) if (picks.size < lotCapacity(list.length) && (!oldIds.includes(c.itemId) || list.length <= lotCapacity(list.length))) picks.add(c.itemId);
+  lotDraft = { key, lotId, draftId: old.draftId, form, picks: new Set([...picks].slice(0, lotCapacity(list.length))) };
+}
+
+// ── Editing the card list from the form ──
+function lotChangeCards(ids) {
+  lotCollect();
+  lotIds = ids;
+  lotSave();
+  lotOpen();
+}
+function lotSearch(text) {
+  const words = foldText(text).split(/\s+/).filter(Boolean);
+  const found = !words.length ? [] : cards.filter(c => {
+    if (!c.itemId || lotIds.includes(c.itemId) || c.salePrice) return false;
+    const tags = ctGetTags(c);
+    if (tags.includes('Sold') || tags.includes('Listed')) return false;
+    const hay = foldText(`${lotName(c)} ${c.itemId}`);
+    return words.every(w => hay.includes(w));
+  }).slice(0, 8);
+  document.getElementById('lot-found').innerHTML = found.map(c => `
+    <button type="button" onclick="lotChangeCards([...lotIds, '${c.itemId}'])" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--bdr);color:var(--tx);font-size:12px;font-family:inherit;padding:9px 0;cursor:pointer">
+      <span style="color:var(--acc);font-weight:700">+ Add</span> · ${lotEsc(lotName(c))}</button>`).join('')
+    || (words.length ? '<div style="font-size:12px;color:var(--tx3);padding:6px 0">No available cards match</div>' : '');
+}
+
+// Drag a row by its handle (mouse or finger)
+function lotDrag(e, handle) {
+  e.preventDefault();
+  const row = handle.closest('[data-lot-row]'), list = row.parentElement;
+  let scroller = list.parentElement;
+  while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  row.style.background = 'var(--surf2)';
+  const move = ev => {
+    const next = [...list.children].find(r => r !== row && ev.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2);
+    if (next !== row.nextElementSibling) list.insertBefore(row, next || null);
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      if (ev.clientY < box.top + 50) scroller.scrollTop -= 12;
+      else if (ev.clientY > box.bottom - 50) scroller.scrollTop += 12;
+    }
+  };
+  // Listen on the window: moving the row drops the handle's own pointer capture
+  const end = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    row.style.background = '';
+    const ids = [...list.children].map(r => r.dataset.lotRow);
+    if (ids.join() !== lotIds.join()) lotChangeCards(ids);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
 function lotOpen() {
   const list = lotCards();
   document.getElementById('mwrap').classList.add('on');
-  if (list.length < 2) { ebayShowScreen('<div class="section-hdr">Create Lot</div><p style="color:var(--tx2)">Add at least 2 cards to the lot first.</p>'); return; }
+  if (!list.length) { ebayShowScreen('<div class="section-hdr">Create Lot</div><p style="color:var(--tx2)">Add at least 2 cards to the lot first.</p>'); return; }
   lotDiscard();
-  const key = list.map(c => c.itemId).join();
-  if (!lotDraft || lotDraft.key !== key) {
-    const rand = crypto.getRandomValues(new Uint32Array(2));
-    // Cards added to or removed from a saved draft: keep what was typed, under a new lot ID
-    const kept = lotDraft && lotDraft.draftId ? { draftId: lotDraft.draftId, form: lotDraft.form } : null;
-    lotDraft = { key, lotId: 'LOT-' + `${rand[0]}${rand[1]}`.padEnd(12, '0').slice(0, 12), form: lotDefaultForm(list), picks: lotDefaultPicks(list), ...kept };
-  }
+  lotSync(list);
   const f = lotDraft.form, max = lotCapacity(list.length), pages = lotPageCount(list.length);
   const label = t => `<div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">${t}</div>`;
   const inp = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit';
@@ -96,18 +161,28 @@ function lotOpen() {
     ${label('Shipping')}<select id="lot-shipping" style="${inp}">${opt(LOT_PWE, 'PWE (up to 15 cards, $20 or less)', f.shippingPolicyId)}${opt(LOT_BUBBLE, 'Bubble mailer', f.shippingPolicyId)}</select>
     ${label('Format')}<select id="lot-format" style="${inp}">${opt('FixedPrice', 'Fixed price', f.format)}${opt('Auction', 'Auction (7 days)', f.format)}</select>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--tx)"><input id="lot-offers" type="checkbox" ${f.allowOffers ? 'checked' : ''}> Allow offers (fixed price only)</label>
-    ${label('Posting')}<select id="lot-mode" style="${inp}">${opt('scheduled', 'Scheduled', f.mode)}${opt('live', 'Live now', f.mode)}</select>
-    <input id="lot-schedule" type="datetime-local" style="${inp};margin-top:6px" value="${f.schedule}">
+    ${label('Posting')}<select id="lot-mode" style="${inp}" onchange="document.getElementById('lot-schedule-wrap').style.display = this.value === 'scheduled' ? 'block' : 'none'">${opt('scheduled', 'Scheduled', f.mode)}${opt('live', 'Live now', f.mode)}</select>
+    <div id="lot-schedule-wrap" style="margin-top:6px;display:${f.mode === 'scheduled' ? 'block' : 'none'}">
+      ${ebayPresetButtons('lot-schedule')}
+      <input id="lot-schedule" type="datetime-local" style="${inp}" value="${f.schedule}">
+      ${ebayNudgeButtons('lot-schedule')}
+    </div>
     ${label('Promote % (blank = none)')}<input id="lot-adrate" type="number" step="0.1" min="2" style="${inp}" value="${lotEsc(f.adRate)}">
     ${label('Sport')}<input id="lot-sport" style="${inp}" value="${lotEsc(f.sport)}">
     ${label('Description')}<textarea id="lot-desc" rows="6" style="${inp}">${lotEsc(f.description)}</textarea>
-    ${label(`Individual photos (<span id="lot-count">${lotDraft.picks.size}</span> of ${max})`)}
-    <div style="font-size:12px;color:var(--tx3);margin-bottom:6px">${pages} group photos show every card front and back.${max < list.length ? ' Choose which cards also get their own front and back.' : ' Every card also gets its own front and back.'}</div>
-    ${list.map(c => `
-      <label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bdr);font-size:12px;color:var(--tx)">
-        <input type="checkbox" ${lotDraft.picks.has(c.itemId) ? 'checked' : ''} ${max >= list.length ? 'disabled' : ''} onchange="lotPick('${c.itemId}', this)">
-        <span style="flex:1">${lotEsc(lotName(c))}</span><span style="color:var(--tx3)">$${safeNum(c.purchasePrice).toFixed(2)}</span>
-      </label>`).join('')}
+    ${label(`Cards, in photo order · individual photos (<span id="lot-count">${lotDraft.picks.size}</span> of ${max})`)}
+    <div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Drag ≡ to reorder. ${pages} group photos show every card front and back.${max < list.length ? ' Tick the cards that also get their own front and back.' : ' Every card also gets its own front and back.'}</div>
+    <div>${list.map(c => `
+      <div data-lot-row="${c.itemId}" style="display:flex;gap:4px;align-items:center;border-bottom:1px solid var(--bdr);font-size:12px;color:var(--tx)">
+        <span onpointerdown="lotDrag(event, this)" aria-label="Drag to reorder" style="touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-size:18px;color:var(--tx3);padding:6px 10px 6px 2px">≡</span>
+        <label style="flex:1;min-width:0;display:flex;gap:8px;align-items:center;padding:6px 0">
+          <input type="checkbox" ${lotDraft.picks.has(c.itemId) ? 'checked' : ''} ${max >= list.length ? 'disabled' : ''} onchange="lotPick('${c.itemId}', this)">
+          <span style="flex:1">${lotEsc(lotName(c))}</span><span style="color:var(--tx3)">$${safeNum(c.purchasePrice).toFixed(2)}</span>
+        </label>
+        <button type="button" onclick="lotChangeCards(lotIds.filter(x => x !== '${c.itemId}'))" aria-label="Remove card" style="background:none;border:none;color:var(--tx3);font-size:18px;cursor:pointer;padding:4px 6px">×</button>
+      </div>`).join('')}</div>
+    <input type="search" placeholder="Add cards: search your collection" autocomplete="off" oninput="lotSearch(this.value)" style="${inp};margin-top:8px">
+    <div id="lot-found"></div>
     <div id="lot-error" style="color:var(--dn);font-size:13px;margin-top:8px"></div>
     <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>`);
 }
@@ -174,7 +249,7 @@ async function lotBuild(btn) {
   lotCollect();
   const list = lotCards(), f = lotDraft.form, err = document.getElementById('lot-error');
   const price = parseFloat(f.price);
-  const problem = !f.title ? 'Add a title.' : !(price > 0) ? 'Add a price.'
+  const problem = list.length < 2 ? 'Add at least 2 cards.' : !f.title ? 'Add a title.' : !(price > 0) ? 'Add a price.'
     : f.shippingPolicyId === LOT_PWE && (list.length > 15 || price > 20) ? 'PWE takes up to 15 cards at $20 or less. Choose bubble mailer.'
     : f.mode === 'scheduled' && !(new Date(f.schedule).getTime() > Date.now()) ? 'Pick a start time in the future.' : '';
   if (problem) { err.textContent = problem; return; }
@@ -238,7 +313,7 @@ async function lotReview() {
   const f = lotDraft.form, list = lotCards(), draft = lotDraft;
   const src = p => 'group' in p ? lotDraft.urls[p.group] : `${WORKER_URL}/card-image/${encodeURIComponent(p.itemId)}-${p.side}.jpg?view=1`;
   ebayShowScreen(`
-    <button style="${LOT_BTN}" onclick="lotOpen()">← Back to Edit</button>
+    <button style="${LOT_BTN}" onclick="lotOpen()">← Edit listing</button>
     <div class="section-hdr" style="margin-top:10px">Review Lot</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${lotDraft.photos.map((p, i) => `
       <a href="${src(p)}" target="_blank" style="${i === 0 ? 'grid-column:1/-1;' : ''}border:1px solid var(--bdr2);border-radius:6px;overflow:hidden;background:#111">
@@ -252,7 +327,8 @@ async function lotReview() {
     </div>
     <div id="lot-status" style="font-size:13px;color:var(--tx2);margin-top:8px">Checking with eBay…</div>
     <button id="lot-publish" style="${LOT_MAIN}" disabled onclick="lotPublish()">Publish</button>
-    <button style="${LOT_BTN};width:100%;height:42px;margin-top:8px" onclick="draftSaveLot(this)">Save as draft</button>`);
+    <button style="${LOT_BTN};width:100%;height:42px;margin-top:8px" onclick="draftSaveLot(this)">Save as draft</button>
+    <button style="${LOT_BTN};width:100%;height:42px;margin-top:8px" onclick="lotOpen()">Edit listing</button>`);
   let text, ok = false;
   try {
     if (lotDiscardPromise) await lotDiscardPromise;
