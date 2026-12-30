@@ -1,7 +1,7 @@
 // Gmail -> Card Tracker. Sends the analyst's emails to your app's Inbox for review.
 // Setup (once):
 //  1. script.google.com -> New project -> paste this whole file over the default code -> Save.
-//  2. Project Settings (gear) -> Script properties -> add:  APP_KEY = your app key (the APP_KEY line in js/config.js)
+//  2. Project Settings (gear) -> Script properties -> add:  APP_KEY = your Card-Tracker app key (from your password manager)
 //                                                          SENDER  = the analyst's email address (exactly as it appears in "From")
 //  3. Pick `setup` in the function dropdown -> Run -> approve the Gmail / external request permissions.
 // Then every 10 minutes it sends any new email from SENDER (last 3 days) that it hasn't sent yet, with no clicking needed.

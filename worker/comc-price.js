@@ -77,7 +77,9 @@ export async function handleComcPrice(request, env, cors) {
   const only = found.picked || (found.versions.length === 1 ? found.versions[0] : null);
   if (only) return reply(summary(card, only));
   const data = b64(JSON.stringify(card.site ? { c: card } : { l: card.line, n: card.name, p: card.web, a: card.auction }));
-  return reply(`${new URL(request.url).origin}/comc-check?d=${data}`);
+  const pass = crypto.randomUUID(); // lets the popup save a pick without holding the app key
+  await env.CACHE.put(`pick-token:${pass}`, '1', { expirationTtl: 3600 });
+  return reply(`${new URL(request.url).origin}/comc-check?d=${data}&t=${pass}`);
 }
 
 // Rebuild the few lines of page text the parser needs from what the URL carries
@@ -117,7 +119,7 @@ document.addEventListener('click', async e => {
   if (!b) return;
   b.disabled = true;
   try {
-    const r = await fetch('/comc-picks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks: { [key]: b.dataset.id || null } }) });
+    const r = await fetch('/comc-picks', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pick-Token': new URLSearchParams(location.search).get('t') || '' }, body: JSON.stringify({ picks: { [key]: b.dataset.id || null } }) });
     if (!r.ok) throw new Error(r.status);
     location.reload();
   } catch {

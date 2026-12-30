@@ -33,44 +33,22 @@ import { handleTcgMatch, handleTcgPick, handleTcgHistory, handleTcgIndex, refres
 
 
 // ── Main router ───────────────────────────────────────────────────────────────
-const PROTECTED_ROUTES = new Set([
-  'GET:/auth-url',
-  'POST:/save-title',
-  'POST:/run-search',
-  'POST:/search-alerts',
-  'POST:/prospect-watch-settings',
-  'POST:/sb-data',
-  'POST:/mark-seen',
-  'POST:/mark-seen-urls',
-  'POST:/watch-add',
-  'POST:/watch-remove',
-  'POST:/tcg-match',
-  'POST:/tcg-pick',
-  'POST:/scan-batch',
-  'POST:/card-meta',
-  'POST:/card-est',
-  'POST:/comc-pulled',
-  'POST:/ebay-publish',
-  'POST:/ebay-lot-publish',
-  'POST:/ebay-lot-fee-preview',
-  'POST:/lot-image',
-  'GET:/lot-info',
-  'GET:/drafts',
-  'POST:/draft-save',
-  'POST:/draft-delete',
-  'POST:/scan-index-rebuild',
-  'POST:/scan-index-update',
-  'POST:/ebay-fee-preview',
-  'POST:/ebay-discard',
-  'GET:/ebay-listing-status',
-  'GET:/ebay-my-listings',
-  'GET:/listing-stats',
-  'GET:/ebay-listing-detail',
-  'POST:/ebay-listing-update',
-  'POST:/ebay-listing-end',
-  'GET:/test-promotions',
-  'GET:/comc-pulled-invalidate-scans',
-]);
+// Every address needs the app key except the ones listed here.
+function isPublic(method, path) {
+  if (path === '/ebay-account-deletion') return true;   // eBay calls it; signature-checked
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  return path === '/callback'                            // eBay sign-in return; one-time state
+    || path === '/comc-check'                            // price popup opened by the iPhone Shortcut
+    || path.startsWith('/card-image/') || path.startsWith('/lot-image/'); // eBay loads listing photos
+}
+
+async function isAllowed(request, env, path) {
+  if (env.APP_KEY && request.headers.get('X-App-Key') === env.APP_KEY) return true;
+  // The price popup can't hold the key, so it gets a one-hour pass that only saves picks.
+  const pass = request.headers.get('X-Pick-Token') || '';
+  if (request.method !== 'POST' || path !== '/comc-picks' || !/^[0-9a-f-]{36}$/.test(pass)) return false;
+  return !!(await env.CACHE.get(`pick-token:${pass}`));
+}
 
 
 export default {
@@ -129,12 +107,10 @@ export default {
       return new Response(null, { headers: cors });
     }
 
-    if (PROTECTED_ROUTES.has(`${request.method}:${path}`)) {
-      if (request.headers.get('X-App-Key') !== env.APP_KEY) {
-        return new Response(JSON.stringify({ error: 'unauthorized' }), {
-          status: 401, headers: { ...cors, 'Content-Type': 'application/json' }
-        });
-      }
+    if (!isPublic(request.method, path) && !(await isAllowed(request, env, path))) {
+      return new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401, headers: { ...cors, 'Content-Type': 'application/json' }
+      });
     }
 
     if (path.startsWith('/card-image/')) return handleCardImage(request, env, cors);

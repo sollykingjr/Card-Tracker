@@ -8,7 +8,7 @@ const TRACKER_BASE= `https://sheets.googleapis.com/v4/spreadsheets/${TRACKER_SID
 const API_BASE = 'https://card-app.maxcsolomon.workers.dev';
 // Card database (replaces the Card Cost Tracker Final sheet). Set to null to roll back to the sheet.
 const CARD_DB_URL = API_BASE;
-const APP_KEY      = 'c18429c7ca75017087511834d1a3d5664bc017a3afb8e5853052251ddd58ae93';
+const APP_KEY      = ''; // never put the key here: js/auth.js asks for it and keeps it on the device
 
 // ── Search text folding ─────────────────────────────────────────────────────────
 // Lowercases and strips accents so plain letters match accented names
