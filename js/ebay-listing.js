@@ -222,6 +222,7 @@ function ebayScheduleProblem(l) {
 }
 
 // ── Shipping policies (business policy IDs) ──
+const EBAY_BUBBLE_ID = '239080494017';
 const EBAY_SHIPPING_OPTIONS = [
   { id: '254806132017', label: 'PWE - Not Flat Rate' },
   { id: '239080494017', label: 'Calculated Bubble Mailers' },
@@ -340,7 +341,11 @@ async function ebayOpenListingForm(itemId, keepDraft) {
       ${ebayField('Country of Origin', 'el-country', l.country)}
       <div style="margin-bottom:12px">
         <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Shipping Policy</div>
-        <select id="el-shipping" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">${shipOptions}</select>
+        <select id="el-shipping" onchange="document.getElementById('el-weight-wrap').style.display = this.value === EBAY_BUBBLE_ID ? 'none' : ''" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">${shipOptions}</select>
+      </div>
+      <div id="el-weight-wrap" style="margin-bottom:12px;${l.shippingPolicyId === EBAY_BUBBLE_ID ? 'display:none' : ''}">
+        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Envelope Weight</div>
+        <select id="el-weightOz" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">${[1, 2, 3].map(n => `<option value="${n}" ${String(n) === String(l.weightOz || 1) ? 'selected' : ''}>${n} oz</option>`).join('')}</select>
       </div>
       <input type="hidden" id="el-isGraded" value="${l.isGraded ? '1' : ''}">
       <button onclick="ebayReviewListing('${itemId.replace(/'/g, "\\'")}')"
@@ -403,6 +408,7 @@ function ebayCollectForm(itemId) {
     action: ebayNormalizeAction(val('el-action')),
     schedule: val('el-action') === 'scheduled' ? val('el-schedule') : '',
     shippingPolicyId: val('el-shipping'),
+    weightOz: val('el-weightOz'),
     description: val('el-description'),
     condition: isGraded ? '' : val('el-condition'),
     sport: cardType === 'sports' ? val('el-sport') : '',
@@ -674,7 +680,7 @@ function ebayReviewListing(itemId, useDraft) {
       ${line('Format', l.format === 'Auction' ? 'Auction (7 days)' : 'Fixed price')}
       ${l.format === 'FixedPrice' ? line('Offers', ebayEsc(offers)) : ''}
       ${line('Posting', ebayEsc(when))}
-      ${line('Shipping', ebayEsc(ebayShippingLabel(l.shippingPolicyId)))}
+      ${line('Shipping', ebayEsc(ebayShippingLabel(l.shippingPolicyId) + (l.shippingPolicyId === EBAY_BUBBLE_ID ? '' : ` · ${l.weightOz || 1} oz`)))}
       ${line('Promoted', l.adRate ? `${ebayEsc(l.adRate)}%` : 'No')}
       ${line('Listing fees', '<span id="el-fee-value"><span style="color:var(--tx3)">Checking…</span></span>')}
       ${line('Condition', ebayEsc(cond))}

@@ -212,7 +212,10 @@ export function buildInventoryItem(l, itemId, shippingPolicyId, cond, imageSides
         .map(side => `https://card-app.maxcsolomon.workers.dev/card-image/${itemId}-${side}.jpg`)
     }
   };
-  const pkg = PACKAGE_BY_POLICY[shippingPolicyId];
+  let pkg = PACKAGE_BY_POLICY[shippingPolicyId];
+  // envelopes default to 1 oz; a thicker card can be listed at 2 or 3 oz
+  const oz = Number(l.weightOz);
+  if (pkg === PWE_PACKAGE && (oz === 2 || oz === 3)) pkg = { ...pkg, weight: { value: oz, unit: 'OUNCE' } };
   if (pkg) item.packageWeightAndSize = pkg;
   return item;
 }
