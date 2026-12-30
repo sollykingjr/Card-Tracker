@@ -22,7 +22,12 @@ await call('POST', { id: 'm1', date: '2026-12-30', text });
 await call('POST', { id: 'm1', date: '2026-12-30', text });
 const { checks } = await call('GET');
 assert.equal(checks.length, 1);
-assert.equal(checks[0].status, '1 of 2 listed cards match');
-assert.ok(checks[0].notes.some(n => n.includes('tax')) && checks[0].notes.some(n => n.includes('1 missing ($10.00)')) && checks[0].notes.some(n => n.includes('import has 2')));
+assert.equal(checks[0].status, '2 of 2 listed cards match');   // per-card tax differences are not flagged
+assert.ok(!checks[0].notes.some(n => /tax/i.test(n)));
+assert.ok(checks[0].notes.some(n => n.includes('1 missing ($10.00)')) && checks[0].notes.some(n => n.includes('import has 2')));
+db.exec(`INSERT INTO pending_metadata VALUES ('333333333333','11-11111-11111',1000,100,1)`);
+assert.ok((await call('GET')).checks[0].notes.some(n => n.startsWith('Order tax: email $4.30')));
+assert.equal(parsePurchaseEmail(text.replace("receive updates.\n\n", "receive updates from\nus.\n")).cards[0].title, 'Card A #1');
+db.exec(`DELETE FROM pending_metadata WHERE ebay_item_id = '333333333333'`);
 assert.equal(db.prepare('SELECT COUNT(*) n FROM pending_metadata').get().n, 2); // nothing added
 console.log('purchase-email: all passed');

@@ -33,7 +33,7 @@ export function parsePurchaseEmail(body) {
     // The title is whatever sits between the previous card's guarantee line and "Price:"
     let j = i - 1;
     const title = [];
-    while (j >= from && title.length < 3 && !/Money Back Guarantee|order details|shipping updates|different shipments|United States/i.test(lines[j])) title.unshift(lines[j--]);
+    while (j >= from && title.length < 3 && !/^\S{1,10}\.$|Money Back Guarantee|order details|shipping updates|different shipments|United States/i.test(lines[j])) title.unshift(lines[j--]);
     from = i + 1;
     cards.push({ title: title.join(' ').slice(0, 200), itemId: item[1], priceC: cents(price[1]), order: order[1], seller: seller?.[1] || '' });
   });
@@ -72,10 +72,12 @@ async function compare(env, o) {
     const off = [];
     if (row.item_cents !== c.priceC) off.push(`price ${money(c.priceC)} vs ${money(row.item_cents)}`);
     if ((row.shipping_cents < c.shipC || row.shipping_cents > c.shipC + spare)) off.push(`shipping ${money(c.shipC)} vs ${money(row.shipping_cents)}`);
-    if (Math.abs(row.tax_cents - c.taxC) > 2) off.push(`tax ${money(c.taxC)} vs ${money(row.tax_cents)}`);
     if (off.length) notes.push(`${c.title || c.itemId}: ${off.join(', ')} (email vs import)`); else agree++;
   }
   const imported = rows.length;
+  // eBay's per-card tax isn't in the email, so tax is only checked as an order total
+  const importTax = rows.reduce((s, r) => s + r.tax_cents, 0);
+  if (imported === o.itemCount && importTax !== o.taxC) notes.push(`Order tax: email ${money(o.taxC)}, import ${money(importTax)}`);
   if (imported && imported !== o.itemCount) notes.push(`Card count: email says ${o.itemCount}, import has ${imported}`);
   if (o.totalC != null && o.subtotalC + o.shippingC + o.taxC !== o.totalC) notes.push('Email totals don’t add up (discount or credit?)');
   const missing = o.itemCount - o.cards.length;
