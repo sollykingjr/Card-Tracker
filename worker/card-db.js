@@ -5,6 +5,7 @@ import { refreshAccessToken } from './ebay-watchlist.js';
 import { getGoogleAccessTokenForSheets } from './cardmeta.js';
 import { notifyCronFailure } from './misc.js';
 import { parseFileName } from './parse-file-name.js';
+import { isLotSku, lotMembers, splitLotSale } from './lots.js';
 import { cardTcgAll, cardTcgOptions, cardTcgPick } from './card-tcg.js';
 import { getCentering, saveCentering } from './card-centering.js';
 import { parseCsv, comcCard, comcDate, toCentsStr } from './comc-import.js';
@@ -365,6 +366,20 @@ async function runSaleImport(env, days = LOOKBACK_DAYS) {
           sum.sentToReview.push({ orderId: o.orderId, sku: line.sku, title: line.title, reason });
         };
         if (!line.sku) { review('no Custom SKU on listing'); continue; }
+        if (isLotSku(line.sku)) {
+          const members = await lotMembers(env, line.sku);
+          if (!members.length) { review('no lot with this ID'); continue; }
+          const blocked = members.find(m => m.status !== 'owned');
+          if (blocked) { review(`lot card ${blocked.item_id} is ${blocked.status || 'missing'}`); continue; }
+          for (const p of splitLotSale(line, members)) {
+            stmts.push(env.DB.prepare(`UPDATE cards SET status = 'sold', sale_price_cents = ?, sale_tax_cents = ?, sale_fees_cents = ?,
+              sale_shipping_cents = ?, date_sold = ?, purchased_by = ?, sale_order_id = ?, updated_at = datetime('now') WHERE item_id = ?`).bind(
+              p.sale_price_cents, p.sale_tax_cents, p.sale_fees_cents, p.sale_shipping_cents, soldAt, line.purchased_by, o.orderId, p.item_id));
+            const net = p.sale_price_cents - p.sale_tax_cents - p.sale_fees_cents - p.sale_shipping_cents;
+            sum.recorded.push({ orderId: o.orderId, itemId: p.item_id, title: line.title, proceeds: (net / 100).toFixed(2) });
+          }
+          continue;
+        }
         const card = await env.DB.prepare(`SELECT item_id, status, date_sold, sale_price_cents, sale_tax_cents FROM cards WHERE item_id = ?`).bind(line.sku).first();
         if (!card) { review('no card with this Item ID'); continue; }
         if (card.status === 'sold') {
