@@ -88,7 +88,7 @@ function renderEbayListings() {
     if (l.source) srcCounts[l.source]++;
   }
   const hasSource = emlListings.some(l => l.source);
-  const srcSeg = (key, label) => `<button onclick="emlSetSource('${key}')" style="flex:1;height:34px;border:1px solid ${emlSource === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlSource === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlSource === key ? 'var(--acc)' : 'var(--tx2)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${label} ${srcCounts[key]}</button>`;
+  const srcSeg = (key, label) => `<button onclick="emlSetSource('${key}')" style="flex:1;height:34px;border:1px solid ${emlSource === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlSource === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlSource === key ? 'var(--acc)' : 'var(--tx2)'};font-size:12px;padding:0 2px;font-weight:700;cursor:pointer;font-family:inherit">${label} ${key === 'all' ? srcCounts.app + srcCounts.trading : srcCounts[key]}</button>`;
   const seg = (key, label) => `<button onclick="emlSetFilter('${key}')" style="flex:1;height:34px;border:1px solid ${emlFilter === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlFilter === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlFilter === key ? 'var(--acc)' : 'var(--tx2)'};font-size:12px;padding:0 2px;white-space:nowrap;font-weight:700;cursor:pointer;font-family:inherit">${label} ${key === 'drafts' ? drafts.length : counts[key] || 0}</button>`;
 
   const onDrafts = emlFilter === 'drafts';
@@ -112,7 +112,7 @@ function renderEbayListings() {
       <input id="eml-search" type="search" placeholder="Search title, Item ID or listing #" value="${searchVal}" oninput="emlOnSearch(this.value)"
         style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:16px;font-family:inherit;margin-bottom:10px">
       <div style="display:flex;gap:6px;margin-bottom:6px">${seg('all', 'All')}${seg('active', 'Live')}${seg('scheduled', 'Scheduled')}${seg('drafts', 'Drafts')}</div>
-      ${hasSource && !onDrafts ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
+      ${hasSource && !onDrafts ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('all', 'All')}${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
       ${emlFetchedAt && !onDrafts ? `<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">Updated ${emlFmtTime(emlFetchedAt)}</div>` : ''}
       <div id="eml-list">${body}</div>
     </div>`;
@@ -148,7 +148,7 @@ function emlSourceBadge(src) {
 
 // Tapping the selected one again turns it off.
 function emlSetSource(src) {
-  emlSource = emlSource === src ? 'all' : src;
+  emlSource = emlSource === src ? 'all' : src;   // 'all' just stays 'all'
   renderEbayListings();
 }
 
