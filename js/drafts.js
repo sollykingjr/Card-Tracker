@@ -20,8 +20,10 @@ async function draftSave(draft, btn) {
   const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Saving…';
+  let saved = false;
   try {
     await draftsPost('/draft-save', draft);
+    saved = true;
     drafts = [{ ...draft, updatedAt: new Date().toISOString() }, ...drafts.filter(d => d.draftId !== draft.draftId)];
     draftsRefresh();
     btn.textContent = 'Draft saved ✓';
@@ -29,6 +31,7 @@ async function draftSave(draft, btn) {
     btn.textContent = `Not saved: ${e.message}`;
   }
   setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 2500);
+  return saved;
 }
 
 async function draftRemove(draftId) {
@@ -46,11 +49,17 @@ function draftSaveSingle(itemId, btn, fromForm) {
   ebayDraft = { itemId, listing };
   draftSave({ draftId: `single:${itemId}`, kind: 'single', itemIds: [itemId], title: listing.title, data: { listing } }, btn);
 }
-function draftSaveLot(btn, fromForm) {
+async function draftSaveLot(btn, fromForm) {
   if (fromForm) lotCollect();
   if (!lotDraft.draftId) lotDraft.draftId = `lot:${lotDraft.lotId}`;
-  draftSave({ draftId: lotDraft.draftId, kind: 'lot', itemIds: lotCards().map(c => c.itemId), title: lotDraft.form.title,
-    data: { lotId: lotDraft.lotId, form: lotDraft.form, picks: [...lotDraft.picks] } }, btn);
+  const draft = lotDraft;
+  const saved = await draftSave({ draftId: draft.draftId, kind: 'lot', itemIds: lotCards().map(c => c.itemId), title: draft.form.title,
+    data: { lotId: draft.lotId, form: draft.form, picks: [...draft.picks] } }, btn);
+  if (!saved || lotDraft !== draft) return;
+  // The draft holds the cards now, so empty the list on Card Collection
+  lotDiscard();
+  lotClear();
+  ebayShowScreen('<div class="section-hdr">Draft saved</div><p style="color:var(--tx2)">Find it under eBay Listings → Drafts.</p>');
 }
 
 // ── Opening ──
