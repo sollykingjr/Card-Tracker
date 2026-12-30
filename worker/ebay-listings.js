@@ -5,6 +5,7 @@
 //                inventory item + offer.
 //  • 'trading' — everything else (Seller Hub, CSV, older tools). Revised with ReviseItem.
 import { MARKETPLACE, PACKAGE_BY_POLICY, json, getAccessToken, ebay, stepError } from './ebay-publish.js';
+import { lotPackage } from './lot-publish.js';
 
 const TRADING_URL = 'https://api.ebay.com/ws/api.dll';
 
@@ -263,7 +264,27 @@ function cleanChanges(c) {
   return { changes: out };
 }
 
-async function updateAppListing(token, offer, ch) {
+// Package for a listing whose shipping policy changes. A lot's weight depends on how many cards it holds.
+export function packageForChange(policyId, sku, lotCount) {
+  if (!PACKAGE_BY_POLICY[policyId]) return null;
+  if (/^LOT-/.test(sku || '')) return lotCount ? lotPackage(policyId, lotCount) : null;
+  return PACKAGE_BY_POLICY[policyId];
+}
+
+export function tradingPackageXml(pkg) {
+  const oz = Math.ceil(pkg.weight.value), d = pkg.dimensions;
+  return `<ShippingPackageDetails><MeasurementUnit>English</MeasurementUnit>`
+    + `<PackageLength unit="in">${d.length}</PackageLength><PackageWidth unit="in">${d.width}</PackageWidth><PackageDepth unit="in">${d.height}</PackageDepth>`
+    + `<WeightMajor unit="lbs">${Math.floor(oz / 16)}</WeightMajor><WeightMinor unit="oz">${oz % 16}</WeightMinor></ShippingPackageDetails>`;
+}
+
+async function lotCount(env, sku) {
+  if (!/^LOT-/.test(sku || '')) return 0;
+  const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM lot_cards WHERE lot_id = ?`).bind(sku).first();
+  return (row && row.n) || 0;
+}
+
+async function updateAppListing(env, token, offer, ch) {
   const sku = offer.sku;
   const warnings = [];
 
@@ -276,8 +297,9 @@ async function updateAppListing(token, offer, ch) {
     item.product = { ...(item.product || {}) };
     if (ch.title !== undefined) item.product.title = ch.title;
     if (ch.description !== undefined) item.product.description = ch.description;
-    if (ch.shippingPolicyId !== undefined && PACKAGE_BY_POLICY[ch.shippingPolicyId]) {
-      item.packageWeightAndSize = PACKAGE_BY_POLICY[ch.shippingPolicyId];
+    if (ch.shippingPolicyId !== undefined) {
+      const pkg = packageForChange(ch.shippingPolicyId, sku, await lotCount(env, sku));
+      if (pkg) item.packageWeightAndSize = pkg;
     }
     let put = await ebay(token, 'PUT', `/inventory_item/${encodeURIComponent(sku)}`, item);
     if (!put.ok && put.status >= 500) {
@@ -335,15 +357,21 @@ async function updateTradingListing(token, item, ch) {
     else if (item.offerMin) deleted.push('Item.ListingDetails.MinimumBestOfferPrice');
     if (ld.length) parts.push(`<ListingDetails>${ld.join('')}</ListingDetails>`);
   }
-  // Package weight/size on these listings is left exactly as it was set in Seller Hub.
+  // A new shipping policy brings its own weight and size, except on a lot listed outside the app
+  // (the card count is unknown, so what was set in Seller Hub stays).
+  const notes = [];
   if (ch.shippingPolicyId !== undefined) {
+    const isLot = /^LOT-/.test(item.sku || '') || /\blots?\b/i.test(ch.title || item.title || '');
+    const pkg = isLot ? null : PACKAGE_BY_POLICY[ch.shippingPolicyId];
+    if (pkg) parts.push(tradingPackageXml(pkg));
+    else if (isLot) notes.push('this looks like a lot, so check its package weight in Seller Hub.');
     parts.push(`<SellerProfiles><SellerShippingProfile><ShippingProfileID>${ch.shippingPolicyId}</ShippingProfileID></SellerShippingProfile></SellerProfiles>`);
   }
   const r = await trading(token, 'ReviseItem', `
   <Item>${parts.join('\n    ')}</Item>
   ${deleted.map(f => `<DeletedField>${f}</DeletedField>`).join('\n  ')}`);
   if (!r.ok) return { error: tradingError('revise_item', r) };
-  return { ok: true, warnings: r.warnings };
+  return { ok: true, warnings: [...(r.warnings || []), ...notes] };
 }
 
 // POST /ebay-listing-update { listingId, changes: { title?, description?, price?, allowOffers?, offerAuto?, offerMin?, shippingPolicyId? } }
@@ -364,7 +392,7 @@ export async function handleEbayListingUpdate(request, env, cors) {
     if (ch.allowOffers && item.format === 'auction') return json({ error: 'offers are only for Buy It Now listings' }, 400, cors);
 
     const offer = await findAppOffer(token, item.sku, item.listingId);
-    const result = offer ? await updateAppListing(token, offer, ch) : await updateTradingListing(token, item, ch);
+    const result = offer ? await updateAppListing(env, token, offer, ch) : await updateTradingListing(token, item, ch);
     if (result.error) return json({ error: result.error, source: offer ? 'app' : 'trading' }, 502, cors);
     return json({ ok: true, listingId: item.listingId, source: offer ? 'app' : 'trading', changed: Object.keys(ch), warnings: result.warnings || [] }, 200, cors);
   } catch (e) {

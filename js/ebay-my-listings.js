@@ -326,7 +326,7 @@ function emlRenderEdit() {
     ${lbl('Shipping')}
     <select id="eml-ship" ${dis} onchange="emlShipCheck()" style="${inp}">${shipOpts}</select>
     <div id="eml-ship-warn" style="font-size:12px;color:var(--dn);margin-top:4px"></div>
-    ${d.source === 'trading' ? `<div style="font-size:11px;color:var(--tx3);margin-top:4px">Listed outside the app — changing shipping keeps the package weight/size set on eBay.</div>` : ''}
+    ${d.source === 'trading' ? `<div style="font-size:11px;color:var(--tx3);margin-top:4px">Listed outside the app — changing shipping also sets the package weight/size to match (lots keep theirs).</div>` : ''}
 
     ${lbl('Description')}
     <textarea id="eml-desc" rows="5" ${dis} style="${inp};resize:vertical;font-size:14px">${emlEsc(d.description)}</textarea>
