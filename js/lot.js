@@ -139,8 +139,8 @@ function lotLoadImage(itemId, side) {
 
 // Up to 8 cards. Each card keeps the same spot on the front and back pages.
 async function lotGroupPhoto(list, side) {
-  // 1–3 in a row, 4 as 2+2, 5 as 3+2, 6 as 3+3, 7–8 four across
-  const n = list.length, cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4, rows = Math.ceil(list.length / cols);
+  // 2 side by side, 3 as 2+1, 4 as 2+2, 5 as 3+2, 6 as 3+3, 7–8 four across
+  const n = list.length, cols = n <= 4 ? Math.min(2, n) : n <= 6 ? 3 : 4, rows = Math.ceil(list.length / cols);
   const W = 500, H = 700, GAP = 24;
   const canvas = document.createElement('canvas');
   canvas.width = cols * W + (cols + 1) * GAP;
