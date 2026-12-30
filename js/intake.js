@@ -68,6 +68,23 @@ function intakeClose() {
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
+// The "eBay order" bookmark opens the app with the order in the address (#ebay-order=…)
+async function intakeOrderFromHash() {
+  if (!location.hash.startsWith('#ebay-order=')) return;
+  const raw = location.hash.slice('#ebay-order='.length);
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const page = JSON.parse(decodeURIComponent(raw));
+    if (!confirm(`Check ${page.cards.length} cards from eBay order ${page.order}?`)) return;
+    const res = await fetch(`${WORKER_URL}/purchase-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page }) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.status);
+    await intakeOpen();
+  } catch (e) { alert(`Couldn’t send the order: ${e.message}`); }
+}
+window.addEventListener('load', intakeOrderFromHash);
+window.addEventListener('hashchange', intakeOrderFromHash);
+
 // Trial run of the order-email import: shows how each email compares. Changes nothing.
 async function intakeEmailChecks() {
   const box = document.getElementById('intake-email');

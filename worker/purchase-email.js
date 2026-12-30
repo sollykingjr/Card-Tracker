@@ -86,9 +86,20 @@ async function compare(env, o) {
   return { order: orders.join(', '), date: o.date, seller: o.cards[0].seller, status, notes };
 }
 
+// The full order as read from the eBay order page by tools/ebay-order-bookmarklet.js
+export function orderFromPage(d) {
+  const int = n => Number.isInteger(n) && n >= 0;
+  if (!/^[\d-]{8,30}$/.test(d?.order) || !Array.isArray(d.cards) || !d.cards.length || d.cards.length > 500
+    || ![d.itemCount, d.subtotalC, d.shippingC, d.taxC].every(int) || !d.itemCount
+    || !d.cards.every(c => /^\d{9,14}$/.test(c?.itemId) && int(c.priceC) && int(c.qty) && c.qty > 0)) throw new Error('unreadable order page');
+  // one row per card, so a quantity of 2 counts as two cards
+  const cards = d.cards.flatMap(c => Array.from({ length: Math.min(c.qty, 500) }, () => ({ title: String(c.title || '').slice(0, 200), itemId: c.itemId, priceC: c.priceC, order: d.order, seller: '' })));
+  return { cards, itemCount: d.itemCount, subtotalC: d.subtotalC, shippingC: d.shippingC, taxC: d.taxC, totalC: int(d.totalC) ? d.totalC : null, fromPage: true };
+}
+
 const json = (body, cors, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// POST {id, date, text} from Gmail · GET → the comparison for each email
+// POST {id, date, text} from Gmail, or {page} from the order page · GET → the comparison for each order
 export async function handlePurchaseEmail(request, env, cors) {
   const saved = JSON.parse(await env.CACHE.get(KEY) || '[]');
   if (request.method === 'GET') {
@@ -99,10 +110,23 @@ export async function handlePurchaseEmail(request, env, cors) {
     return json({ checks }, cors);
   }
   const body = await request.json().catch(() => null);
+  const hasOrder = (entry, order) => entry.cards?.some(c => c.order === order);
+  const save = list => env.CACHE.put(KEY, JSON.stringify(list.slice(0, KEEP)));
+  if (body?.page) {
+    let entry;
+    try { entry = orderFromPage(body.page); } catch (e) { return json({ error: e.message }, cors, 400); }
+    const order = body.page.order, email = saved.find(o => hasOrder(o, order));
+    for (const c of entry.cards) c.seller = email?.cards[0].seller || '';
+    entry = { ...entry, id: `page-${order}`, date: email?.date || new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) };
+    await save([entry, ...saved.filter(o => !hasOrder(o, order))]);   // the full page replaces the short email
+    return json({ ok: true, cards: entry.cards.length }, cors);
+  }
   if (!body?.id) return json({ error: 'bad request' }, cors, 400);
   let entry, problem;
   try { entry = parsePurchaseEmail(body.text); } catch (e) { problem = e.message; }
   entry = { ...(entry || { error: problem, sample: toLines(body.text).join('\n').slice(0, 4000) }), id: String(body.id), date: String(body.date || '').slice(0, 10) };
-  await env.CACHE.put(KEY, JSON.stringify([entry, ...saved.filter(o => o.id !== entry.id)].slice(0, KEEP)));
+  // don't bring back the short version of an order already filled in from its page
+  if (entry.cards && saved.some(o => o.fromPage && hasOrder(o, entry.cards[0].order))) return json({ ok: true, parsed: true, cards: entry.cards.length }, cors);
+  await save([entry, ...saved.filter(o => o.id !== entry.id)]);
   return json({ ok: true, parsed: !entry.error, cards: entry.cards?.length || 0 }, cors);
 }

@@ -30,4 +30,15 @@ assert.ok((await call('GET')).checks[0].notes.some(n => n.startsWith('Order tax:
 assert.equal(parsePurchaseEmail(text.replace("receive updates.\n\n", "receive updates from\nus.\n")).cards[0].title, 'Card A #1');
 db.exec(`DELETE FROM pending_metadata WHERE ebay_item_id = '333333333333'`);
 assert.equal(db.prepare('SELECT COUNT(*) n FROM pending_metadata').get().n, 2); // nothing added
+// the order page fills in the missing card and replaces the email version
+const page = { order: '11-11111-11111', itemCount: 3, subtotalC: 4000, shippingC: 300, taxC: 430, totalC: 4730,
+  cards: [['111111111111', 1000], ['222222222222', 2000], ['333333333333', 1000]].map(([itemId, priceC]) => ({ itemId, priceC, qty: 1, title: 't' })) };
+db.exec(`INSERT INTO pending_metadata VALUES ('333333333333','11-11111-11111',1000,100,1)`);
+assert.equal((await call('POST', { page })).cards, 3);
+await call('POST', { id: 'm2', date: '2026-12-30', text });
+const after = (await call('GET')).checks;
+assert.equal(after.length, 1);
+assert.equal(after[0].status, '3 of 3 listed cards match');
+assert.ok(!after[0].notes.some(n => /missing|count/i.test(n)));
+assert.equal((await call('POST', { page: { order: 'x' } })).error, 'unreadable order page');
 console.log('purchase-email: all passed');
