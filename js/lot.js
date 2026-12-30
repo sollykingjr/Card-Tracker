@@ -131,7 +131,7 @@ function lotCollect() {
 // ── 2) Group photos ──
 // A scan can fail to load once (slow Drive, stale browser copy), so retry with a fresh address
 async function lotLoadImage(itemId, side) {
-  const url = `${WORKER_URL}/card-image/${encodeURIComponent(itemId)}-${side}.jpg`;
+  const url = `${WORKER_URL}/card-image/${encodeURIComponent(itemId)}-${side}.jpg?view=1`;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, attempt * 1000));
     const img = await new Promise(resolve => {
@@ -139,7 +139,7 @@ async function lotLoadImage(itemId, side) {
       el.crossOrigin = 'anonymous';
       el.onload = () => resolve(el);
       el.onerror = () => resolve(null);
-      el.src = attempt ? `${url}?retry=${Date.now()}` : url;
+      el.src = attempt ? `${url}&retry=${Date.now()}` : url;
     });
     if (img) return img;
   }
@@ -236,7 +236,7 @@ function lotDiscard(useBeacon) {
 
 async function lotReview() {
   const f = lotDraft.form, list = lotCards(), draft = lotDraft;
-  const src = p => 'group' in p ? lotDraft.urls[p.group] : `${WORKER_URL}/card-image/${encodeURIComponent(p.itemId)}-${p.side}.jpg`;
+  const src = p => 'group' in p ? lotDraft.urls[p.group] : `${WORKER_URL}/card-image/${encodeURIComponent(p.itemId)}-${p.side}.jpg?view=1`;
   ebayShowScreen(`
     <button style="${LOT_BTN}" onclick="lotOpen()">← Back to Edit</button>
     <div class="section-hdr" style="margin-top:10px">Review Lot</div>

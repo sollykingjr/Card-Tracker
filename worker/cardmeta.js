@@ -399,6 +399,18 @@ export async function handleCardImage(request, env, cors) {
     }
 
     const token = await getGoogleAccessToken(env);
+
+    // ?view=1 → Drive's JPEG rendering, for browsers to draw. Originals can be TIFF, which Chrome can't read.
+    if (url.searchParams.get('view')) {
+      const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${fileInfo.id}?fields=thumbnailLink`, { headers: { Authorization: `Bearer ${token}` } });
+      const link = meta.ok ? (await meta.json()).thumbnailLink : null;
+      const thumb = link ? await fetch(link.replace(/=s\d+$/, '=s1600'), { headers: { Authorization: `Bearer ${token}` } }) : null;
+      if (!thumb || !thumb.ok) return new Response('Could not convert image', { status: 502, headers: cors });
+      return new Response(await thumb.arrayBuffer(), {
+        headers: { ...cors, 'Content-Type': thumb.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }
+      });
+    }
+
     const imgRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileInfo.id}?alt=media`, {
       headers: { Authorization: `Bearer ${token}` }
     });
