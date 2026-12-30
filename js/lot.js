@@ -81,7 +81,9 @@ function lotOpen() {
   const key = list.map(c => c.itemId).join();
   if (!lotDraft || lotDraft.key !== key) {
     const rand = crypto.getRandomValues(new Uint32Array(2));
-    lotDraft = { key, lotId: 'LOT-' + `${rand[0]}${rand[1]}`.padEnd(12, '0').slice(0, 12), form: lotDefaultForm(list), picks: lotDefaultPicks(list) };
+    // Cards added to or removed from a saved draft: keep what was typed, under a new lot ID
+    const kept = lotDraft && lotDraft.draftId ? { draftId: lotDraft.draftId, form: lotDraft.form } : null;
+    lotDraft = { key, lotId: 'LOT-' + `${rand[0]}${rand[1]}`.padEnd(12, '0').slice(0, 12), form: lotDefaultForm(list), picks: lotDefaultPicks(list), ...kept };
   }
   const f = lotDraft.form, max = lotCapacity(list.length), pages = lotPageCount(list.length);
   const label = t => `<div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">${t}</div>`;
@@ -107,7 +109,8 @@ function lotOpen() {
         <span style="flex:1">${lotEsc(lotName(c))}</span><span style="color:var(--tx3)">$${safeNum(c.purchasePrice).toFixed(2)}</span>
       </label>`).join('')}
     <div id="lot-error" style="color:var(--dn);font-size:13px;margin-top:8px"></div>
-    <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>`);
+    <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>
+    <button style="${LOT_BTN};width:100%;height:42px;margin-top:8px" onclick="draftSaveLot(this, true)">Save as draft</button>`);
 }
 
 function lotPick(id, box) {
@@ -242,7 +245,8 @@ async function lotReview() {
       ${f.shippingPolicyId === LOT_PWE ? 'PWE' : 'Bubble mailer'} · ${f.mode === 'live' ? 'Live now' : new Date(f.schedule).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
     </div>
     <div id="lot-status" style="font-size:13px;color:var(--tx2);margin-top:8px">Checking with eBay…</div>
-    <button id="lot-publish" style="${LOT_MAIN}" disabled onclick="lotPublish()">Publish</button>`);
+    <button id="lot-publish" style="${LOT_MAIN}" disabled onclick="lotPublish()">Publish</button>
+    <button style="${LOT_BTN};width:100%;height:42px;margin-top:8px" onclick="draftSaveLot(this)">Save as draft</button>`);
   let text, ok = false;
   try {
     if (lotDiscardPromise) await lotDiscardPromise;
@@ -264,6 +268,7 @@ async function lotPublish() {
   try {
     const data = await lotPost('/ebay-lot-publish');
     lotPreparedId = null;
+    if (lotDraft.draftId) draftRemove(lotDraft.draftId);
     for (const c of lotCards()) {
       const cur = ctTagCache[c.itemId] || [];
       if (!cur.includes('Listed')) ctTagCache[c.itemId] = [...cur, 'Listed'];

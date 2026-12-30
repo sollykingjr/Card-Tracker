@@ -16,6 +16,7 @@ import {
 import { handleDebugRawWatchlist } from './worker/debug.js';
 import { handleScanIndexVersion, handleScanIndexGet, handleScanIndexRebuild, handleScanIndexUpdate } from './worker/scan-index.js';
 import { handleEbayPublish, handleEbayListingStatus, handleEbayFeePreview, handleEbayDiscard } from './worker/ebay-publish.js';
+import { handleDrafts } from './worker/drafts.js';
 import { lotSaleInfo } from './worker/lots.js';
 import { handleLotPublish, handleLotFeePreview, handleLotImageUpload, handleLotImage } from './worker/lot-publish.js';
 import { handleEbayMyListings, handleEbayListingDetail, handleEbayListingUpdate, handleEbayListingEnd } from './worker/ebay-listings.js';
@@ -52,6 +53,9 @@ const PROTECTED_ROUTES = new Set([
   'POST:/ebay-lot-fee-preview',
   'POST:/lot-image',
   'GET:/lot-info',
+  'GET:/drafts',
+  'POST:/draft-save',
+  'POST:/draft-delete',
   'POST:/scan-index-rebuild',
   'POST:/scan-index-update',
   'POST:/ebay-fee-preview',
@@ -132,6 +136,7 @@ export default {
     if (path.startsWith('/card-image/')) return handleCardImage(request, env, cors);
     if (path.startsWith('/lot-image/')) return handleLotImage(request, env, cors);
     if (path === '/lot-image' && request.method === 'POST') return handleLotImageUpload(request, env, cors);
+    if (path === '/drafts' || path === '/draft-save' || path === '/draft-delete') return handleDrafts(request, env, cors);
     if (path === '/lot-info') return new Response(JSON.stringify({ lot: await lotSaleInfo(env, url.searchParams.get('itemId') || '') }),
       { headers: { ...cors, 'Content-Type': 'application/json' } });
     if (path === '/ebay-lot-publish' && request.method === 'POST') return handleLotPublish(request, env, cors);

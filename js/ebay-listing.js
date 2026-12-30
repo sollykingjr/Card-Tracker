@@ -215,7 +215,7 @@ function ebayMoney(v) {
   return isNaN(n) ? null : n;
 }
 
-// In-memory draft so "Back to Edit" keeps everything typed. Nothing is saved server-side.
+// In-memory draft so "Back to Edit" keeps everything typed. "Save as draft" (drafts.js) stores it.
 let ebayDraft = null; // { itemId, listing }
 let ebayScanState = { front: 'loading', back: 'loading' };
 let ebayLiveState = { state: 'loading' }; // live eBay check: active | scheduled | none | unknown
@@ -310,6 +310,7 @@ async function ebayOpenListingForm(itemId, keepDraft) {
         style="width:100%;height:44px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
         Review
       </button>
+      <button type="button" onclick="draftSaveSingle('${itemId.replace(/'/g, "\\'")}', this, true)" style="width:100%;height:42px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">Save as draft</button>
     </div>
   `;
 
@@ -648,6 +649,7 @@ function ebayReviewListing(itemId, useDraft) {
         style="width:100%;height:48px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px">
         Publish
       </button>
+      <button type="button" onclick="draftSaveSingle('${itemId.replace(/'/g, "\\'")}', this)" style="width:100%;height:42px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">Save as draft</button>
     </div>
   `;
   ebayShowScreen(html);
@@ -680,6 +682,7 @@ async function ebayPublishListing() {
 
   const ok = data && data.ok;
   if (ok) ebayPreparedItemId = null; // it's live/scheduled now — nothing to clean up
+  if (ok && typeof draftRemove === 'function') draftRemove(`single:${itemId}`);
   if (ok && typeof ctTagCache === 'object') {
     // Mark locally right away so it can't be listed twice; the 15-min sync makes it permanent.
     const cur = ctTagCache[itemId] || [];

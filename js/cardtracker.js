@@ -1192,6 +1192,7 @@ function ctOpenCard(idx) {
     </div>
     <div class="mname">${c.fullCard || c.playerDisplay || '—'}</div>
     <div class="mitemid">${c.itemId || '—'}</div>
+    <div id="ct-drafts"><!--ct-dr--><!--/ct-dr--></div>
     <div id="ct-scans" style="margin-bottom:12px"></div>
         <div class="sgrid">
       <div class="scard"><div class="slbl">Serial No</div><div class="sval">${c.serialNo || '—'}</div></div>
@@ -1249,6 +1250,7 @@ function ctOpenCard(idx) {
   document.getElementById('mwrap').classList.add('on');
   ctRenderTags(idx);
   if (typeof lotShowSaleInfo === 'function') lotShowSaleInfo(idx);
+  if (typeof draftShowOnCard === 'function') { draftShowOnCard(idx); draftsLoad(); }
   ctRenderInHand(idx);
   ctRenderGrade(idx);
   ctLoadEst();
@@ -1565,6 +1567,7 @@ function ctRenderBody() {
               </div>
               ${ctShortcutsDropdownHTML()}
               <div id="ct-name-bar">${ctNameBarHTML()}</div>
+              <div id="ct-draft-bar">${typeof draftBarHTML === 'function' ? draftBarHTML() : ''}</div>
               <div id="ct-lot-bar">${typeof lotBarHTML === 'function' ? lotBarHTML() : ''}</div>
               ${ctPaginationHTML(ctPage, totalPages)}
             </div>
