@@ -41,7 +41,9 @@ export async function handleCenteringUpload(request, env, cors) {
   await Promise.all(Object.entries(images).map(([side, bytes]) =>
     env.CACHE.put(`centering:${id}:${side}`, bytes, { expirationTtl: KEEP_SECONDS })));
   if (comc) await env.CACHE.put(`centering:${id}:comc`, comc, { expirationTtl: KEEP_SECONDS });
-  return reply(`${PAGE}?id=${id}&sides=${Object.keys(images).join(',')}`);
+  const pass = crypto.randomUUID(); // lets the page read and save this upload without the app key
+  await env.CACHE.put(`centering:${id}:pass`, pass, { expirationTtl: KEEP_SECONDS });
+  return reply(`${PAGE}?id=${id}&sides=${Object.keys(images).join(',')}&pass=${pass}`);
 }
 
 // GET /centering-img?id=…&side=front|back

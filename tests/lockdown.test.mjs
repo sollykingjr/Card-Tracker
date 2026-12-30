@@ -23,5 +23,16 @@ assert.notEqual(await status('POST', '/comc-picks', pass), 401);
 assert.equal(await status('POST', '/sb-data', pass), 401);
 assert.equal(await status('POST', '/comc-picks', { 'X-Pick-Token': '22222222-2222-2222-2222-222222222222' }), 401);
 assert.equal(await status('GET', '/cards', {}, { CACHE: env.CACHE }), 401); // no secret set: stays locked
+const id = '33333333-3333-3333-3333-333333333333';
+kv.set(`centering:${id}:pass`, 'p1');
+const post = async (q, body) => (await worker.fetch(new Request('https://x/centering-saved?' + q, { method: 'POST', body: JSON.stringify(body) }), env, {}).catch(() => ({ status: 'ran' }))).status;
+assert.notEqual(await status('GET', `/centering-img?id=${id}&pass=p1&side=front`), 401);
+assert.notEqual(await status('GET', `/centering-saved?id=${id}&pass=p1`), 401);
+assert.notEqual(await post(`id=${id}&pass=p1`, { id }), 401);
+assert.equal(await post(`id=${id}&pass=p1`, { id, comc: id }), 401);
+assert.equal(await post(`id=${id}&pass=p1`, { id: 'other' }), 401);
+assert.equal(await status('GET', `/centering-img?id=${id}&pass=nope&side=front`), 401);
+assert.equal(await status('GET', `/centering-saved?id=${id}&pass=p1&comc=${id}`), 401);
+assert.equal(await status('GET', `/cards?id=${id}&pass=p1`), 401);
 console.log('lockdown: all passed');
 process.exit(0);

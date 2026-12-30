@@ -2,6 +2,9 @@
 const API = 'https://card-app.maxcsolomon.workers.dev';
 
 const { el, picture, measure } = CenteringView;
+// The Shortcut's link carries a pass for this upload, so no app key is needed here
+const PASS = new URLSearchParams(location.search).get('pass') || '';
+const query = id => `id=${encodeURIComponent(id)}&pass=${encodeURIComponent(PASS)}`;
 
 async function side(id, name, title, holder, saved, onChange) {
   const section = el('section', 'margin-bottom:24px');
@@ -9,7 +12,7 @@ async function side(id, name, title, holder, saved, onChange) {
   section.append(el('h2', 'font-size:17px;margin:0 0 6px', title), status);
   holder.append(section);
   try {
-    const res = await fetch(`${API}/centering-img?id=${encodeURIComponent(id)}&side=${name}`);
+    const res = await fetch(`${API}/centering-img?${query(id)}&side=${name}`);
     if (!res.ok) throw new Error('This photo has expired. Run the shortcut again.');
     const shot = await measure(res);
     const { width, height } = shot;
@@ -36,7 +39,7 @@ async function side(id, name, title, holder, saved, onChange) {
 
 // What was confirmed for this photo before, and whether it can be saved at all
 async function lookUp(id) {
-  try { return await (await fetch(`${API}/centering-saved?id=${encodeURIComponent(id)}`)).json(); }
+  try { return await (await fetch(`${API}/centering-saved?${query(id)}`)).json(); }
   catch { return {}; }
 }
 
@@ -94,7 +97,7 @@ async function start(id, sides, main) {
     }
     confirm.disabled = true; status.textContent = 'Saving…';
     try {
-      const res = await fetch(`${API}/centering-saved`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, data }) });
+      const res = await fetch(`${API}/centering-saved?${query(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, data }) });
       if (!res.ok) throw new Error(res.status === 404 ? 'This photo has expired. Run the shortcut again.' : "Couldn't save. Try again.");
       before.data = data;
       savedPanel(top, data, new Date());

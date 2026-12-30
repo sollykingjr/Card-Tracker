@@ -42,8 +42,22 @@ function isPublic(method, path) {
     || path.startsWith('/card-image/') || path.startsWith('/lot-image/'); // eBay loads listing photos
 }
 
+// The centering page opened by the Shortcut gets a pass for that one upload, for an hour.
+async function hasCenteringPass(request, env, path) {
+  const q = new URL(request.url).searchParams;
+  const id = q.get('id') || '', pass = q.get('pass') || '';
+  if (!/^[0-9a-f-]{36}$/.test(id) || !pass || q.has('comc')) return false;
+  if (request.method === 'POST') {
+    if (path !== '/centering-saved') return false;
+    const body = await request.clone().json().catch(() => null);
+    if (body?.id !== id || body.comc) return false; // only the card this upload was for
+  } else if (path !== '/centering-img' && path !== '/centering-saved') return false;
+  return (await env.CACHE.get(`centering:${id}:pass`)) === pass;
+}
+
 async function isAllowed(request, env, path) {
   if (env.APP_KEY && request.headers.get('X-App-Key') === env.APP_KEY) return true;
+  if (await hasCenteringPass(request, env, path)) return true;
   // The price popup can't hold the key, so it gets a one-hour pass that only saves picks.
   const pass = request.headers.get('X-Pick-Token') || '';
   if (request.method !== 'POST' || path !== '/comc-picks' || !/^[0-9a-f-]{36}$/.test(pass)) return false;
