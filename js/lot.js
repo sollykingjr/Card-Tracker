@@ -109,8 +109,7 @@ function lotOpen() {
         <span style="flex:1">${lotEsc(lotName(c))}</span><span style="color:var(--tx3)">$${safeNum(c.purchasePrice).toFixed(2)}</span>
       </label>`).join('')}
     <div id="lot-error" style="color:var(--dn);font-size:13px;margin-top:8px"></div>
-    <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>
-    <button style="${LOT_BTN};width:100%;height:42px;margin-top:8px" onclick="draftSaveLot(this, true)">Save as draft</button>`);
+    <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>`);
 }
 
 function lotPick(id, box) {

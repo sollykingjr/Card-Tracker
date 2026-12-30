@@ -49,12 +49,12 @@ function draftSaveSingle(itemId, btn, fromForm) {
   ebayDraft = { itemId, listing };
   draftSave({ draftId: `single:${itemId}`, kind: 'single', itemIds: [itemId], title: listing.title, data: { listing } }, btn);
 }
-async function draftSaveLot(btn, fromForm) {
-  if (fromForm) lotCollect();
+// Saved from the review screen, so the draft carries the photos
+async function draftSaveLot(btn) {
   if (!lotDraft.draftId) lotDraft.draftId = `lot:${lotDraft.lotId}`;
   const draft = lotDraft;
   const saved = await draftSave({ draftId: draft.draftId, kind: 'lot', itemIds: lotCards().map(c => c.itemId), title: draft.form.title,
-    data: { lotId: draft.lotId, form: draft.form, picks: [...draft.picks] } }, btn);
+    data: { lotId: draft.lotId, form: draft.form, picks: [...draft.picks], photos: draft.photos } }, btn);
   if (!saved || lotDraft !== draft) return;
   // The draft holds the cards now, so empty the list on Card Collection
   lotDiscard();
@@ -79,7 +79,15 @@ function draftOpen(draftId) {
   lotIds = [...found];
   lotDraft = { key: found.join(), draftId: d.draftId, lotId: d.data.lotId, form: { ...d.data.form }, picks: new Set(d.data.picks.filter(id => found.includes(id))) };
   lotSave();
-  lotOpen();
+  // With saved photos and all its cards, go straight back to the review screen
+  const photos = d.data.photos;
+  if (!photos || found.length !== d.itemIds.length) { lotOpen(); return; }
+  lotDraft.photos = photos;
+  lotDraft.urls = [];
+  photos.forEach(p => { if ('group' in p) lotDraft.urls[p.group] = `${WORKER_URL}/lot-image/${d.data.lotId}-${p.group}.jpg`; });
+  document.getElementById('mwrap').classList.add('on');
+  lotDiscard();
+  lotReview();
 }
 
 // ── Showing them ──
