@@ -13,7 +13,6 @@ import {
   handleCardImage,
   handleCardEstAll, handleCardEstPost
 } from './worker/cardmeta.js';
-import { handleDebugRawWatchlist } from './worker/debug.js';
 import { handleScanIndexVersion, handleScanIndexGet, handleScanIndexRebuild, handleScanIndexUpdate } from './worker/scan-index.js';
 import { handleEbayPublish, handleEbayListingStatus, handleEbayFeePreview, handleEbayDiscard } from './worker/ebay-publish.js';
 import { handleListingStats, collectListingStats } from './worker/listing-stats.js';
@@ -173,7 +172,6 @@ export default {
     if (path === '/centering-img' && request.method === 'GET') return handleCenteringImage(url, env, cors);
     if (path === '/centering-saved' && (request.method === 'GET' || request.method === 'POST')) return handleCenteringSaved(request, url, env, cors);
     if (path === '/tcg-pick' && request.method === 'POST') return handleTcgPick(request, env, cors);
-    if (path === '/debug-raw-watchlist' && request.method === 'GET') return handleDebugRawWatchlist(request, env, cors);
     if (path === '/scan' && request.method === 'GET') return handleScan(request, env, cors);
     if (path === '/scan-batch' && request.method === 'POST') return handleScanBatch(request, env, cors);
     if (path === '/card-meta-all' && request.method === 'GET') return handleCardMetaAll(env, cors);
