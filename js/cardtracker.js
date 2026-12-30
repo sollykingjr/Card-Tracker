@@ -1241,12 +1241,14 @@ function ctOpenCard(idx) {
     <div id="ct-inhand" style="margin-top:12px"></div>
     <div id="ct-listing" style="margin-top:12px"></div>
     <div id="ct-tags" style="margin-top:14px"></div>
+    <div id="ct-lot-info"><!--ct-lot--><!--/ct-lot--></div>
     <div id="ct-sale" style="margin-top:14px"></div>
   `;
   _modalMainHtml = ctModalHtml;
   document.getElementById('mcontent').innerHTML = ctModalHtml;
   document.getElementById('mwrap').classList.add('on');
   ctRenderTags(idx);
+  if (typeof lotShowSaleInfo === 'function') lotShowSaleInfo(idx);
   ctRenderInHand(idx);
   ctRenderGrade(idx);
   ctLoadEst();

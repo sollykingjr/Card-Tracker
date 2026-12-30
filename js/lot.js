@@ -279,3 +279,27 @@ async function lotPublish() {
 document.getElementById('closebtn')?.addEventListener('click', () => lotDiscard());
 document.getElementById('mwrap')?.addEventListener('click', e => { if (e.target === document.getElementById('mwrap')) lotDiscard(); });
 window.addEventListener('pagehide', () => lotDiscard(true));
+
+// ── "Sold in a lot" note on a sold card's modal ──
+async function lotShowSaleInfo(idx) {
+  const c = cards[idx];
+  if (!c || !c.salePrice) return;
+  let lot;
+  try {
+    const res = await fetch(`${WORKER_URL}/lot-info?itemId=${encodeURIComponent(c.itemId)}`, { headers: { 'X-App-Key': APP_KEY } });
+    lot = (await res.json()).lot;
+  } catch (e) { return; }
+  if (!lot || ctOpenCardIdx !== idx) return;
+  const money = n => `$${(n / 100).toFixed(2)}`;
+  const rows = lot.cards.filter(x => x.itemId !== c.itemId).map(x => {
+    const other = cards.find(k => k.itemId === x.itemId);
+    return `<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--bdr)">
+      <span style="flex:1;min-width:0">${lotEsc(other ? lotName(other) : x.itemId)}</span><span>${money(x.netCents)}</span></div>`;
+  }).join('');
+  const html = `<details style="margin-top:10px;font-size:13px;color:var(--tx2)">
+    <summary style="cursor:pointer;font-weight:700;color:var(--acc)">Sold in a lot of ${lot.cards.length} for ${money(lot.netCents)} net</summary>${rows}</details>`;
+  const slot = /<!--ct-lot-->[\s\S]*?<!--\/ct-lot-->/;
+  _modalMainHtml = _modalMainHtml.replace(slot, () => `<!--ct-lot-->${html}<!--/ct-lot-->`);
+  const box = document.getElementById('ct-lot-info');
+  if (box) box.innerHTML = `<!--ct-lot-->${html}<!--/ct-lot-->`;
+}
