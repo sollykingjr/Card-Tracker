@@ -374,6 +374,17 @@ async function prepareListing(env, body) {
 
 // POST /ebay-publish
 // { itemId, listing, shippingPolicyId, mode: 'live'|'scheduled', startDate?: ISO string, imageSides?: ['front','back'] }
+// Tags a card Listed as soon as it's published, without waiting for the sync. Same bookkeeping
+// as the sync, so an unsold listing gets the card's old tags back.
+export async function markListed(env, itemId) {
+  const meta = await env.CACHE.get(`card-meta:${itemId}`, { type: 'json' });
+  const tags = (meta && meta.tags) || [], inHand = !!(meta && meta.inHand);
+  const next = [...new Set([...tags, 'Listed'])];
+  await env.CACHE.put(`tag-snapshot:${itemId}`, JSON.stringify(tags.filter(t => t !== 'Listed')));
+  await env.CACHE.put(`card-meta:${itemId}`, JSON.stringify({ tags: next, inHand }), { metadata: { tags: next, inHand } });
+  await env.CACHE.put(`listing-state:${itemId}`, 'active');
+}
+
 export async function handleEbayPublish(request, env, cors) {
   try {
     const body = await request.json();
@@ -386,6 +397,9 @@ export async function handleEbayPublish(request, env, cors) {
     if (!pub.ok) return json({ error: stepError('publish', pub), offerId }, 502, cors);
 
     const listingId = pub.data && pub.data.listingId;
+
+    // It's on eBay now, so a tagging problem must not report the publish as failed (the sync catches up)
+    try { await markListed(env, body.itemId); } catch (e) { console.error('mark listed:', e.message); }
 
     // 4) Optional Promoted Listings ad rate. A failure here doesn't undo the listing.
     let promo = null;

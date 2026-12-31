@@ -3,7 +3,7 @@
 // Deliberately makes no Trading API call (retired June 30, 2027).
 import {
   MARKETPLACE, LOCATION_KEY, PAYMENT_POLICY_ID, AUCTION_PAYMENT_POLICY_ID, RETURN_POLICY_ID,
-  json, getAccessToken, ebay, stepError, ensureLocation, offerState, promoteListing
+  json, getAccessToken, ebay, stepError, ensureLocation, offerState, promoteListing, markListed
 } from './ebay-publish.js';
 
 const LOT_CATEGORY = '261329';            // Sports Trading Card Lots
@@ -43,15 +43,6 @@ const isUp = o => ['active', 'scheduled'].includes(offerState(o));
 async function tagsOf(env, itemId) {
   const meta = await env.CACHE.get(`card-meta:${itemId}`, { type: 'json' });
   return { tags: (meta && meta.tags) || [], inHand: !!(meta && meta.inHand) };
-}
-
-// Same bookkeeping as the listing-tag sync, so an unsold lot gets its old tags back.
-async function markListed(env, itemId) {
-  const { tags, inHand } = await tagsOf(env, itemId);
-  const next = [...new Set([...tags, 'Listed'])];
-  await env.CACHE.put(`tag-snapshot:${itemId}`, JSON.stringify(tags));
-  await env.CACHE.put(`card-meta:${itemId}`, JSON.stringify({ tags: next, inHand }), { metadata: { tags: next, inHand } });
-  await env.CACHE.put(`listing-state:${itemId}`, 'active');
 }
 
 async function prepareLot(env, body) {
