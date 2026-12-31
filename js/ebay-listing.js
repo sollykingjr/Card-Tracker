@@ -142,9 +142,11 @@ function ebayRenderActionFields(l) {
     </div>`;
 }
 
-// Shortcuts to 8 PM on a coming day. Friday–Sunday mean the next one that hasn't passed (today counts).
-const EBAY_PRESETS = [['Tonight', -1], ['Tomorrow', null], ['Friday', 5], ['Saturday', 6], ['Sunday', 0]];
+// Start-time shortcuts: 30 minutes from now, or 8 PM on a coming day. Saturday and Sunday mean
+// the next one that hasn't passed (today counts).
+const EBAY_PRESETS = [['Today', 'soon'], ['Tonight', -1], ['Tomorrow', null], ['Saturday', 6], ['Sunday', 0]];
 function ebayPresetValue(day) {
+  if (day === 'soon') return ebayLocalInputValue(new Date(Date.now() + 30 * 60 * 1000));
   const d = new Date();
   d.setHours(20, 0, 0, 0);
   if (day === null) d.setDate(d.getDate() + 1);
@@ -161,7 +163,7 @@ function ebayPresetButtons(inputId) {
       ${EBAY_PRESETS.map(([label, day]) => {
         // Tonight greys out once 8 PM has passed
         const past = day === -1 && new Date(ebayPresetValue(day)).getTime() <= Date.now();
-        return `<button type="button" ${past ? 'disabled' : ''} onclick="document.getElementById('${inputId}').value=ebayPresetValue(${day})" style="${EBAY_SCHED_BTN}${past ? ';opacity:.4;cursor:default' : ''}">${label} 8 PM</button>`;
+        return `<button type="button" ${past ? 'disabled' : ''} onclick="document.getElementById('${inputId}').value=ebayPresetValue(${JSON.stringify(day).replace(/"/g, '&#39;')})" style="${EBAY_SCHED_BTN}${past ? ';opacity:.4;cursor:default' : ''}">${day === 'soon' ? 'Today +30 min' : `${label} 8 PM`}</button>`;
       }).join('')}
       <button type="button" onclick="ebayCustomSchedule('${inputId}')" style="${EBAY_SCHED_BTN}">Custom</button>
     </div>`;
