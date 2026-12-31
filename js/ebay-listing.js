@@ -25,8 +25,8 @@ function ebayBuildDefaultListing(c) {
     allowOffers: true,
     offerAuto: '',
     offerMin: '',
-    action: 'live',
-    schedule: '', // filled with 8 PM when Scheduled is picked
+    action: 'scheduled',
+    schedule: '', // the form fills in 30 minutes from now
     description: 'Please see scan for condition. Please reach out with any questions.',
     condition: 'Excellent',
     sport: c.sport || '',
@@ -110,8 +110,9 @@ function ebayToggleFormatFields() {
 // ── Live / Scheduled (eBay allows scheduling up to 3 weeks out) ──
 const EBAY_MAX_SCHEDULE_DAYS = 21;
 
-function ebayNormalizeAction(a) {
-  return a === 'live' ? 'live' : 'scheduled'; // legacy 'draft' → scheduled (never goes live by accident)
+// Every listing is scheduled; anything saved as 'live' or 'draft' before is treated the same
+function ebayNormalizeAction() {
+  return 'scheduled';
 }
 
 function ebayLocalInputValue(d) {
@@ -120,24 +121,17 @@ function ebayLocalInputValue(d) {
 }
 
 function ebayRenderActionFields(l) {
-  const action = ebayNormalizeAction(l.action);
   const now = new Date();
   const min = ebayLocalInputValue(new Date(now.getTime() + 5 * 60 * 1000));
   const max = ebayLocalInputValue(new Date(now.getTime() + EBAY_MAX_SCHEDULE_DAYS * 24 * 60 * 60 * 1000));
   const labelStyle = 'font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px';
   const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit';
   return `
+    <input type="hidden" id="el-action" value="scheduled">
     <div style="margin-bottom:12px">
-      <div style="${labelStyle}">Action</div>
-      <select id="el-action" onchange="ebayToggleScheduleField()" style="${inputStyle}">
-        <option value="live" ${action === 'live' ? 'selected' : ''}>Live (list now)</option>
-        <option value="scheduled" ${action === 'scheduled' ? 'selected' : ''}>Scheduled</option>
-      </select>
-    </div>
-    <div id="el-schedule-wrap" style="margin-bottom:12px;display:${action === 'scheduled' ? 'block' : 'none'}">
       <div style="${labelStyle}">Start Time (max 3 weeks out)</div>
       ${ebayPresetButtons('el-schedule')}
-      <input type="datetime-local" id="el-schedule" value="${(action === 'scheduled' && (l.schedule || ebayDefaultScheduleValue())) || ''}" min="${min}" max="${max}" style="${inputStyle}">
+      <input type="datetime-local" id="el-schedule" value="${ebayFutureSchedule(l.schedule)}" min="${min}" max="${max}" style="${inputStyle}">
       ${ebayNudgeButtons('el-schedule')}
     </div>`;
 }
@@ -183,23 +177,13 @@ function ebayNudgeButtons(inputId) {
     </div>`;
 }
 
-// Default start: 8:00 PM today, or 8:00 PM tomorrow if today's 8 PM has passed.
+// Default start: 30 minutes from now
 function ebayDefaultScheduleValue() {
-  const d = new Date();
-  d.setHours(20, 0, 0, 0);
-  if (d.getTime() <= Date.now() + 5 * 60 * 1000) d.setDate(d.getDate() + 1);
-  return ebayLocalInputValue(d);
+  return ebayPresetValue('soon');
 }
-
-function ebayToggleScheduleField() {
-  const wrap = document.getElementById('el-schedule-wrap');
-  const scheduled = document.getElementById('el-action').value === 'scheduled';
-  if (wrap) wrap.style.display = scheduled ? 'block' : 'none';
-  const input = document.getElementById('el-schedule');
-  if (scheduled && input) {
-    const cur = input.value ? new Date(input.value) : null;
-    if (!cur || isNaN(cur) || cur.getTime() <= Date.now()) input.value = ebayDefaultScheduleValue();
-  }
+// Keeps a saved start time unless it has already passed
+function ebayFutureSchedule(value) {
+  return value && new Date(value).getTime() > Date.now() ? value : ebayDefaultScheduleValue();
 }
 
 // +/- buttons: shift the start time by N minutes (spreads auction end times).

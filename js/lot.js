@@ -70,7 +70,7 @@ function lotDefaultForm(list) {
     title: `${players.length === 1 ? players[0] : sport || 'Sports'} Card Lot (${list.length})`,
     price: '', format: 'FixedPrice', allowOffers: true, adRate: '',
     shippingPolicyId: list.length > 15 ? LOT_BUBBLE : LOT_PWE,
-    mode: 'scheduled', schedule: ebayLocalInputValue(new Date(Date.now() + 3600000)),
+    mode: 'scheduled', schedule: ebayDefaultScheduleValue(),
     sport: sport || sports[0] || '', player: players.length === 1 ? players[0] : '',
     description: `Lot of ${list.length} cards. Please see scans for condition.\nCards may appear to differ in size in the group photos due to scanning. Please see the individual scans for actual appearance and condition.\n${list.map(lotName).join('\n')}`
   };
@@ -154,6 +154,8 @@ function lotOpen() {
   if (!list.length) { ebayShowScreen('<div class="section-hdr">Create Lot</div><p style="color:var(--tx2)">Add at least 2 cards to the lot first.</p>'); return; }
   lotDiscard();
   lotSync(list);
+  lotDraft.form.mode = 'scheduled';
+  lotDraft.form.schedule = ebayFutureSchedule(lotDraft.form.schedule);
   const f = lotDraft.form, max = lotCapacity(list.length), pages = lotPageCount(list.length);
   const label = t => `<div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">${t}</div>`;
   const inp = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit';
@@ -165,8 +167,8 @@ function lotOpen() {
     ${label('Shipping')}<select id="lot-shipping" style="${inp}">${opt(LOT_PWE, 'PWE (up to 15 cards, $20 or less)', f.shippingPolicyId)}${opt(LOT_BUBBLE, 'Bubble mailer', f.shippingPolicyId)}</select>
     ${label('Format')}<select id="lot-format" style="${inp}">${opt('FixedPrice', 'Fixed price', f.format)}${opt('Auction', 'Auction (7 days)', f.format)}</select>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--tx)"><input id="lot-offers" type="checkbox" ${f.allowOffers ? 'checked' : ''}> Allow offers (fixed price only)</label>
-    ${label('Posting')}<select id="lot-mode" style="${inp}" onchange="document.getElementById('lot-schedule-wrap').style.display = this.value === 'scheduled' ? 'block' : 'none'">${opt('scheduled', 'Scheduled', f.mode)}${opt('live', 'Live now', f.mode)}</select>
-    <div id="lot-schedule-wrap" style="margin-top:6px;display:${f.mode === 'scheduled' ? 'block' : 'none'}">
+    ${label('Start Time (max 3 weeks out)')}
+    <div>
       ${ebayPresetButtons('lot-schedule')}
       <input id="lot-schedule" type="datetime-local" style="${inp}" value="${f.schedule}">
       ${ebayNudgeButtons('lot-schedule')}
@@ -204,7 +206,7 @@ function lotCollect() {
   const v = id => document.getElementById(id).value.trim();
   Object.assign(lotDraft.form, {
     title: v('lot-title'), price: v('lot-price'), shippingPolicyId: v('lot-shipping'), format: v('lot-format'),
-    allowOffers: document.getElementById('lot-offers').checked, mode: v('lot-mode'), schedule: v('lot-schedule'),
+    allowOffers: document.getElementById('lot-offers').checked, mode: 'scheduled', schedule: v('lot-schedule'),
     adRate: v('lot-adrate'), sport: v('lot-sport'), description: v('lot-desc')
   });
 }

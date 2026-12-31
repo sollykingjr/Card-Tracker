@@ -81,7 +81,7 @@ function draftOpen(draftId) {
   // A lot draft takes over the current pick list
   if (lotIds.length && lotIds.join() !== found.join() && !confirm('Replace your current lot list with this draft\'s cards?')) return;
   lotIds = [...found];
-  lotDraft = { key: found.join(), draftId: d.draftId, lotId: d.data.lotId, form: { ...d.data.form }, picks: new Set(d.data.picks.filter(id => found.includes(id))) };
+  lotDraft = { key: found.join(), draftId: d.draftId, lotId: d.data.lotId, form: { ...d.data.form, mode: 'scheduled', schedule: ebayFutureSchedule(d.data.form.schedule) }, picks: new Set(d.data.picks.filter(id => found.includes(id))) };
   lotSave();
   // With saved photos and all its cards, go straight back to the review screen
   const photos = d.data.photos;
