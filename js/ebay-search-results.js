@@ -946,7 +946,8 @@ function openSearchForm(search, presetGroupId) {
     document.getElementById('sr-keywords').value = (search.priorityKeywords || []).join(', ');
     document.getElementById('sr-serial').checked = search.serial || false;
     document.getElementById('sr-us-only').checked = search.usOnly || false;
-    document.getElementById('sr-notify').checked = search.notify !== false;
+    // In a Per search group an unset search follows the group's Notify
+    document.getElementById('sr-notify').checked = srPerSearchGroup(currentGroup?.id) ? (search.notify ?? currentGroup.notify !== false) : search.notify !== false;
     document.getElementById('sr-keywords-wrap').style.display = search.notify !== false ? 'block' : 'none';
     document.getElementById('sr-min-price').value = search.minPrice || '';
     document.getElementById('sr-max-price').value = search.maxPrice || '';
@@ -987,7 +988,7 @@ function openSearchForm(search, presetGroupId) {
       search.usOnly = document.getElementById('sr-us-only').checked;
       search.listingType = getChipVal('sr-type-chips') || 'BOTH';
       search.schedule = usesOwnSchedule(search.groupId) ? (getChipVal('sr-schedule-chips') || 'hourly') : null;
-      search.notify = search.groupId ? null : document.getElementById('sr-notify').checked;
+      search.notify = srNotifyValue(search.groupId);
       search.priorityKeywords = document.getElementById('sr-keywords').value.trim().split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
       search.minPrice = document.getElementById('sr-min-price').value || '';
       search.maxPrice = document.getElementById('sr-max-price').value || '';
@@ -1009,16 +1010,22 @@ function openSearchForm(search, presetGroupId) {
       populateGroupSelect(sectionSel.value);
       sel.value = presetGroupId;
       updateScheduleNotifyVisibility(presetGroupId);
+      srDefaultNotify(presetGroupId);
     }
     document.getElementById('sr-save-btn').onclick = saveSearch;
   }
 
   // Update visibility when group changes
-  sel.onchange = () => updateScheduleNotifyVisibility(sel.value);
+  sel.onchange = () => { updateScheduleNotifyVisibility(sel.value); srDefaultNotify(sel.value); };
   sectionSel.onchange = () => {
     populateGroupSelect(sectionSel.value);
     updateScheduleNotifyVisibility(sel.value);
   };
+}
+
+// Picking a Per search group starts Notify at that group's setting
+function srDefaultNotify(groupId) {
+  if (srPerSearchGroup(groupId)) document.getElementById('sr-notify').checked = srData.groups.find(g => g.id === groupId).notify !== false;
 }
 
 // Groups in the given section ('' = groups with no section), keeping the current pick if still valid
@@ -1044,12 +1051,20 @@ function usesOwnSchedule(groupId) {
   return !group || group.schedule === 'per_search';
 }
 
+// Per search groups let each search choose its own Notify
+function srPerSearchGroup(groupId) {
+  return srData.groups.find(g => g.id === groupId)?.schedule === 'per_search';
+}
+function srNotifyValue(groupId) {
+  return groupId && !srPerSearchGroup(groupId) ? null : document.getElementById('sr-notify').checked;
+}
+
 function updateScheduleNotifyVisibility(groupId) {
   srShowPlayerRow();
   const hasGroup = !!groupId;
   const nightly = getChipVal('sr-schedule-chips') === 'nightly';
   document.getElementById('sr-schedule-row').style.display = usesOwnSchedule(groupId) ? '' : 'none';
-  document.getElementById('sr-notify-row').style.display = hasGroup || nightly ? 'none' : '';
+  document.getElementById('sr-notify-row').style.display = (hasGroup ? !srPerSearchGroup(groupId) : nightly) ? 'none' : '';
   document.getElementById('sr-keywords-wrap').style.display = hasGroup ? 'none' : (document.getElementById('sr-notify').checked ? 'block' : 'none');
 }
 
@@ -1116,7 +1131,7 @@ async function saveSearch() {
     usOnly: document.getElementById('sr-us-only').checked,
     listingType: getChipVal('sr-type-chips') || 'BOTH',
     schedule: usesOwnSchedule(groupId) ? (getChipVal('sr-schedule-chips') || 'hourly') : null,
-    notify: groupId ? null : document.getElementById('sr-notify').checked,
+    notify: srNotifyValue(groupId),
    dailyDigest: groupId ? null : document.getElementById('sr-daily-digest').checked,
     showOnHome: document.getElementById('sr-show-on-home').checked,
     priorityKeywords: keywords ? keywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean) : [],

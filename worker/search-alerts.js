@@ -256,15 +256,17 @@ export async function checkPlayerSearches(env) {
     // Pushover
     const etHour = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false });
     const hour = parseInt(etHour);
-    if (group.notify !== false && hour >= 7 && hour < 22 && newGroupItems.length > 0) {
+    // Only listings from searches that notify are counted and named
+    const announce = dedupeNewItems(digestItems, groupMapped.filter(i => wantsPush(group, data.searches, i.searchId)));
+    if (hour >= 7 && hour < 22 && announce.length > 0) {
       await fetch('https://api.pushover.net/1/messages.json', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           token: env.PUSHOVER_TOKEN,
           user: env.PUSHOVER_USER,
-          title: `🔍 ${group.label}: ${newGroupItems.length} new listing${newGroupItems.length !== 1 ? 's' : ''}`,
-          message: await playerPushMessage(env, group, newGroupItems, data.searches),
+          title: `🔍 ${group.label}: ${announce.length} new listing${announce.length !== 1 ? 's' : ''}`,
+          message: await playerPushMessage(env, group, announce, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
           url_title: 'View in App'
         })
@@ -361,6 +363,12 @@ for (const search of searches) {
     const trimmed = archiveItems.filter(item => new Date(item.date).getTime() > sevenDaysAgo);
     await env.CACHE.put(archiveKey, JSON.stringify([...trimmed, ...dedupeNewItems(trimmed, newMapped)]));
   }
+}
+
+// In a "per_search" group each search's own Notify wins; unset ones, and other groups, follow the group's.
+function wantsPush(group, searches, searchId) {
+  const own = group.schedule === 'per_search' ? (searches || []).find(s => s.id === searchId)?.notify : null;
+  return own ?? group.notify !== false;
 }
 
 // A "per_search" group lets each search keep its own schedule; otherwise the group's applies
@@ -571,7 +579,7 @@ export async function sendPlayerDigestNotification(env) {
     const existing = await env.CACHE.get(group.digestKey);
     const items = existing ? JSON.parse(existing) : [];
     if (items.length === 0) continue;
-    const unseen = items.filter(i => !i.seen);
+    const unseen = items.filter(i => !i.seen && (group.schedule !== 'per_search' || wantsPush(group, data.searches, i.searchId)));
     if (unseen.length === 0) continue;
     await fetch('https://api.pushover.net/1/messages.json', {
       method: 'POST',
