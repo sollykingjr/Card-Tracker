@@ -1,6 +1,6 @@
 // ── search-alerts.js — eBay search building, cron jobs, digests, run/mark-seen
 import { notifyCronFailure } from './misc.js';
-import { loadPlayerKeys, filterByPlayers } from './watch-players.js';
+import { loadPlayerKeys, filterByPlayers, playerPushMessage } from './watch-players.js';
 import { listBuyList, listRecentEvList } from './prospect-current.js';
 import { builtInWatchSearches, WATCH_BIN_KEY, WATCH_AUCTION_KEY } from './prospect-watch.js';
 
@@ -264,7 +264,7 @@ export async function checkPlayerSearches(env) {
           token: env.PUSHOVER_TOKEN,
           user: env.PUSHOVER_USER,
           title: `🔍 ${group.label}: ${newGroupItems.length} new listing${newGroupItems.length !== 1 ? 's' : ''}`,
-          message: 'Tap to view new listings.',
+          message: await playerPushMessage(env, group, newGroupItems, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
           url_title: 'View in App'
         })
@@ -341,7 +341,7 @@ for (const search of searches) {
           token: env.PUSHOVER_TOKEN,
           user: env.PUSHOVER_USER,
           title: `🔍 ${search.label}: ${filteredItems.length} new listing${filteredItems.length !== 1 ? 's' : ''}`,
-          message: 'Tap to view new listings.',
+          message: await playerPushMessage(env, search, newMapped, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${search.digestKey}`,
           url_title: 'View in App'
         })
@@ -580,7 +580,7 @@ export async function sendPlayerDigestNotification(env) {
         token: env.PUSHOVER_TOKEN,
         user: env.PUSHOVER_USER,
         title: `🔍 ${group.label}: ${unseen.length} new listing${unseen.length !== 1 ? 's' : ''} overnight`,
-        message: 'Tap to view new listings.',
+        message: await playerPushMessage(env, group, unseen, data.searches),
         url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
         url_title: 'View in App'
       })
@@ -601,7 +601,7 @@ export async function sendPlayerDigestNotification(env) {
         token: env.PUSHOVER_TOKEN,
         user: env.PUSHOVER_USER,
         title: `🔍 ${search.label}: ${unseen.length} new listing${unseen.length !== 1 ? 's' : ''} overnight`,
-        message: 'Tap to view new listings.',
+        message: await playerPushMessage(env, search, unseen, data.searches),
         url: `https://sollykingjr.github.io/Card-Tracker?digest=${search.digestKey}`,
         url_title: 'View in App'
       })

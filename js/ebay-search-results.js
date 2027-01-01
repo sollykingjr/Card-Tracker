@@ -237,6 +237,14 @@ async function initSearchResults() {
               <span class="sr-toggle-slider"></span>
             </label>
           </div>
+          <div class="sr-form-row" id="sr-push-row">
+            <div class="sr-form-label">Name Players in Push</div>
+            <div class="sr-chip-row" id="sr-push-chips">
+              <button class="sr-chip-btn on" data-val="">Off</button>
+              <button class="sr-chip-btn" data-val="stars">Stars</button>
+              <button class="sr-chip-btn" data-val="hof">HOF</button>
+            </div>
+          </div>
           <div id="sr-keywords-wrap" style="display:none">
             <input class="sr-input" id="sr-keywords" placeholder="Notification keywords, comma separated (e.g. 2005,2006,psa)">
           </div>
@@ -293,6 +301,14 @@ async function initSearchResults() {
               <input type="checkbox" id="sr-group-daily-digest">
               <span class="sr-toggle-slider"></span>
             </label>
+          </div>
+          <div class="sr-form-row" id="sr-group-push-row">
+            <div class="sr-form-label">Name Players in Push</div>
+            <div class="sr-chip-row" id="sr-group-push-chips">
+              <button class="sr-chip-btn on" data-val="">Off</button>
+              <button class="sr-chip-btn" data-val="stars">Stars</button>
+              <button class="sr-chip-btn" data-val="hof">HOF</button>
+            </div>
           </div>
           <div class="sr-form-btns">
             <button class="sr-cancel-btn" id="sr-group-cancel-btn">Cancel</button>
@@ -824,11 +840,13 @@ function openGroupForm(group) {
   document.getElementById('sr-form-wrap').style.display = 'none';
   document.getElementById('sr-group-form-title').textContent = group ? 'Edit Group' : 'New Group';
   wireChips('sr-group-schedule-chips');
+  wireChips('sr-group-push-chips');
   populateSectionSelect('sr-group-section-select', group ? group.sectionId : '');
 
   if (group) {
     document.getElementById('sr-group-label').value = group.label || '';
     setChip('sr-group-schedule-chips', group.schedule || 'hourly');
+    setChip('sr-group-push-chips', group.pushPlayers || '');
     document.getElementById('sr-group-notify').checked = group.notify !== false;
     document.getElementById('sr-group-daily-digest').checked = group.dailyDigest || false;
     document.getElementById('sr-group-save-btn').onclick = async () => {
@@ -836,6 +854,7 @@ function openGroupForm(group) {
       group.sectionId = document.getElementById('sr-group-section-select').value || null;
       group.schedule = getChipVal('sr-group-schedule-chips') || 'hourly';
       group.notify = document.getElementById('sr-group-notify').checked;
+      group.pushPlayers = getChipVal('sr-group-push-chips');
       group.dailyDigest = document.getElementById('sr-group-daily-digest').checked;
       await saveData();
       closeGroupForm();
@@ -844,6 +863,7 @@ function openGroupForm(group) {
   } else {
     document.getElementById('sr-group-label').value = '';
     setChip('sr-group-schedule-chips', 'hourly');
+    setChip('sr-group-push-chips', '');
     document.getElementById('sr-group-notify').checked = false;
     document.getElementById('sr-group-save-btn').onclick = saveGroup;
   }
@@ -865,6 +885,7 @@ async function saveGroup() {
     sectionId: document.getElementById('sr-group-section-select').value || null,
     schedule: getChipVal('sr-group-schedule-chips') || 'hourly',
     notify: document.getElementById('sr-group-notify').checked,
+    pushPlayers: getChipVal('sr-group-push-chips'),
     dailyDigest: document.getElementById('sr-group-daily-digest').checked
   });
   await saveData();
@@ -941,6 +962,7 @@ function openSearchForm(search, presetGroupId) {
     setChip('sr-schedule-chips', search.schedule || 'hourly');
     setChip('sr-include-logic', search.includeLogic || 'OR');
     setChip('sr-player-chips', search.playerFilter || '');
+    setChip('sr-push-chips', search.pushPlayers || '');
     srShowPlayerRow();
 
     // Show/hide schedule+notify based on group
@@ -970,6 +992,7 @@ function openSearchForm(search, presetGroupId) {
       search.includeLogic = getChipVal('sr-include-logic') || 'OR';
       search.excludeKeywords = document.getElementById('sr-exclude-keywords').value || '';
       search.playerFilter = srPlayerValue();
+      search.pushPlayers = srPushValue(search.groupId);
       search.dailyDigest = document.getElementById('sr-daily-digest').checked;
       search.showOnHome = document.getElementById('sr-show-on-home').checked;
       await saveData();
@@ -1019,6 +1042,7 @@ function usesOwnSchedule(groupId) {
 }
 
 function updateScheduleNotifyVisibility(groupId) {
+  srShowPlayerRow();
   const hasGroup = !!groupId;
   const nightly = getChipVal('sr-schedule-chips') === 'nightly';
   document.getElementById('sr-schedule-row').style.display = usesOwnSchedule(groupId) ? '' : 'none';
@@ -1058,6 +1082,7 @@ function clearSearchForm() {
   document.querySelectorAll('#sr-schedule-chips .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
   document.querySelectorAll('#sr-include-logic .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
   document.querySelectorAll('#sr-player-chips .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
+  setChip('sr-push-chips', '');
   srShowPlayerRow();
   document.getElementById('sr-schedule-row').style.display = '';
   document.getElementById('sr-notify-row').style.display = '';
@@ -1096,7 +1121,8 @@ async function saveSearch() {
     includeKeywords: document.getElementById('sr-include-keywords').value || '',
     includeLogic: getChipVal('sr-include-logic') || 'OR',
     excludeKeywords: document.getElementById('sr-exclude-keywords').value || '',
-    playerFilter: srPlayerValue()
+    playerFilter: srPlayerValue(),
+    pushPlayers: srPushValue(groupId)
   });
 
   await saveData();
@@ -1166,6 +1192,7 @@ function wireForm() {
   wireChips('sr-type-chips');
   wireChips('sr-include-logic');
   wireChips('sr-player-chips');
+  wireChips('sr-push-chips');
   document.querySelectorAll('#sr-category-chips .sr-chip-btn, #sr-sport-chips .sr-chip-btn').forEach(b => b.addEventListener('click', srShowPlayerRow));
   wireChips('sr-schedule-chips');
   document.querySelectorAll('#sr-schedule-chips .sr-chip-btn').forEach(btn => {
@@ -1194,6 +1221,11 @@ function srPlayerValue() {
 }
 function srShowPlayerRow() {
   document.getElementById('sr-player-wrap').style.display = srFormStarsApply() ? '' : 'none';
+  // A search in a group uses the group's push setting
+  document.getElementById('sr-push-row').style.display = srFormStarsApply() && !document.getElementById('sr-group-select').value ? '' : 'none';
+}
+function srPushValue(groupId) {
+  return !groupId && srFormStarsApply() ? getChipVal('sr-push-chips') : '';
 }
 let srStarPlayers = null;     // [{ key, hof }] once loaded
 const SR_STAR_ALIASES = { 'ichiro suzuki': ['ichiro'], 'pete crow armstrong': ['pca'] };
