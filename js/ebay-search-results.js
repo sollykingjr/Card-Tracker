@@ -324,8 +324,8 @@ async function initSearchResults() {
   document.getElementById('sr-add-btn').onclick = () => openSearchForm();
   document.getElementById('sr-add-group-btn').onclick = () => openGroupForm();
   document.getElementById('sr-add-section-btn').onclick = async () => {
-    const label = prompt('Section name');
-    if (!label || !label.trim()) return;
+    const label = await srAskName('Section name');
+    if (!label) return;
     const maxOrder = Math.max(0, ...getContainerItems(null).map(it => it.obj.order ?? 0));
     srData.sections.push({
       id: 'sec_' + Date.now(),
@@ -710,7 +710,7 @@ function wireListEvents() {
       document.querySelectorAll('.sr-menu-dropdown').forEach(d => d.style.display = 'none');
       const section = srData.sections.find(sec => sec.id === btn.dataset.id);
       if (!section) return;
-      const newLabel = prompt('Section name', section.label);
+      const newLabel = await srAskName('Section name', section.label);
       if (!newLabel || !newLabel.trim()) return;
       section.label = newLabel.trim();
       await saveData();
@@ -868,8 +868,27 @@ function openGroupForm(group) {
     setChip('sr-group-schedule-chips', 'hourly');
     setChip('sr-group-push-chips', '');
     document.getElementById('sr-group-notify').checked = false;
+    document.getElementById('sr-group-daily-digest').checked = false;
     document.getElementById('sr-group-save-btn').onclick = saveGroup;
   }
+  srCloseSheet();
+  srRefreshRows();
+}
+
+// Small name box in the same style as the pickers; resolves to the text, or null if closed
+function srAskName(title, value = '') {
+  return new Promise(resolve => {
+    let result = null;
+    const { sheet, close } = fpSheet(title, () => resolve(result));
+    const input = document.createElement('input');
+    input.className = 'sr-input';
+    input.value = value;
+    input.placeholder = title;
+    const save = () => { if (input.value.trim()) { result = input.value.trim(); close(); } };
+    input.onkeydown = e => { if (e.key === 'Enter') save(); };
+    sheet.append(input, fpButton('Save', false, 'sr-save-btn sr-sheet-done', save));
+    input.focus();
+  });
 }
 
 function closeGroupForm() {
@@ -1088,10 +1107,39 @@ function srBuildFormRows() {
     ['Filed under', [select('Section', 'sr-section-select', 'No Section'), select('Group', 'sr-group-select', 'Standalone')]]
   ];
 
-  // Header with Cancel / title / Save
+  srRows = [];
+  srAssembleRows(form, groups, ['sr-cancel-btn', 'sr-form-title', 'sr-save-btn']);
+  srBuildGroupRows();
+}
+
+// Same rows for New / Edit Group
+function srBuildGroupRows() {
+  const $ = id => document.getElementById(id);
+  const form = document.querySelector('#sr-group-form-wrap .sr-form');
+  const rowOf = id => $(id).closest('.sr-form-row');
+  const chipText = id => document.querySelector(`#${id} .sr-chip-btn.on`)?.textContent.trim() || '';
+  const chips = (label, id, quiet, extra = {}) => ({ label, els: [rowOf(id)], value: () => chipText(id), quiet, pick: true, ...extra });
+  const toggle = (label, id) => ({ label, els: [rowOf(id)], value: () => $(id).checked ? 'On' : 'Off', quiet: 'Off', toggle: id, pick: true });
+  srAssembleRows(form, [
+    ['Alerts', [
+      chips('Schedule', 'sr-group-schedule-chips', ''),
+      toggle('Notify', 'sr-group-notify'),
+      // In a Per search group each search picks its own Notify, so push naming still applies
+      chips('Name players in push', 'sr-group-push-chips', 'Off', { visible: () => $('sr-group-notify').checked || getChipVal('sr-group-schedule-chips') === 'per_search' }),
+      toggle('Daily digest', 'sr-group-daily-digest')
+    ]],
+    ['Filed under', [{ label: 'Section', els: [rowOf('sr-group-section-select')], select: 'sr-group-section-select', pick: true,
+      value: () => $('sr-group-section-select').selectedOptions[0]?.textContent || '', quiet: 'No Section' }]]
+  ], ['sr-group-cancel-btn', 'sr-group-form-title', 'sr-group-save-btn']);
+}
+
+// Lays a form out as Cancel / title / Save over grouped rows, each opening its own picker
+function srAssembleRows(form, groups, headIds) {
+  const $ = id => document.getElementById(id);
+  const shown = el => el.style.display !== 'none';
   const head = document.createElement('div');
   head.className = 'sr-fhead';
-  head.append($('sr-cancel-btn'), $('sr-form-title'), $('sr-save-btn'));
+  head.append(...headIds.map($));
   const oldBtns = form.querySelector('.sr-form-btns');
   oldBtns.remove();
   form.querySelectorAll(':scope > .sr-form-section').forEach(el => el.remove());
@@ -1102,7 +1150,6 @@ function srBuildFormRows() {
   backdrop.className = 'sr-sheet-back';
   backdrop.onclick = e => { if (e.target === backdrop) srCloseSheet(); };
 
-  srRows = [];
   for (const [title, defs] of groups) {
     const h = document.createElement('div');
     h.className = 'sr-rows-title';
@@ -1455,10 +1502,6 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
   let showAll = !!(resume && resume.showAll);
   srStarMode = (resume && resume.starMode) || '';
 
-  const initialListedLabel = sortMode === 'oldest' ? 'Listed ↑' : 'Listed ↓';
-  const initialListedVal = sortMode === 'oldest' ? 'oldest' : 'newest';
-  const listedIsOn = sortMode !== 'ending';
-
   root.innerHTML = `
     <div class="sr-wrap">
       <div class="sr-digest-header">
@@ -1471,24 +1514,18 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
       </div>
       <div class="sr-digest-controls">
         <input class="sr-search-input" id="sr-digest-search" placeholder="Search titles or players...">
-        <div class="sr-chip-row" id="sr-seller-filter" style="flex-wrap:wrap;align-items:center;gap:6px"></div>
-        <div class="sr-chip-row" id="sr-sort-chips">
-          <button class="sr-chip-btn ${listedIsOn ? 'on' : ''}" data-val="${initialListedVal}" id="sr-date-sort-btn">${initialListedLabel}</button>
-          <button class="sr-chip-btn ${listedIsOn ? '' : 'on'}" data-val="ending">Ending Soon</button>
+        <div class="sr-bar">
+          <button type="button" class="sr-row" id="sr-sort-btn"><span>Sort</span><span class="sr-row-val"></span></button>
+          <button type="button" class="sr-row" id="sr-show-all-btn"><span>Show</span><span class="sr-row-val"></span></button>
+          <button type="button" class="sr-row" id="sr-star-btn"><span>Players</span><span class="sr-row-val"></span></button>
+          <button type="button" class="sr-row" id="sr-seller-btn"><span>Seller</span><span class="sr-row-val"></span></button>
         </div>
-        <button class="sr-chip-btn" id="sr-show-all-btn">Show All</button>
-        <button class="sr-chip-btn" id="sr-star-btn">☆ Stars</button>
       </div>
       <div class="sr-digest-count" id="sr-digest-count">—</div>
       <div id="sr-digest-list"><div class="sr-loading">Loading...</div></div>
     </div>
   `;
 
-  if (showAll) {
-    const showAllBtn = document.getElementById('sr-show-all-btn');
-    showAllBtn.classList.add('on');
-    showAllBtn.textContent = 'Unseen Only';
-  }
   if (filterText) document.getElementById('sr-digest-search').value = filterText;
   srTrackResume({ digestKey, label, searchId: searchIdFilter || null }, () => ({ showAll, filterText, starMode: srStarMode }));
 
@@ -1497,13 +1534,39 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     window.scrollTo(0, srUIState.scrollY);
   };
   document.getElementById('sr-back-btn').onclick = backToMain;
-  document.getElementById('sr-show-all-btn').onclick = () => {
-    showAll = !showAll;
-    document.getElementById('sr-show-all-btn').classList.toggle('on', showAll);
-    document.getElementById('sr-show-all-btn').textContent = showAll ? 'Unseen Only' : 'Show All';
-    updateDigestCount(allItems, showAll);
-    renderDigestItems(allItems, sortMode, filterText, key, showAll);
+  const rerender = () => renderDigestItems(allItems, sortMode, filterText, key, showAll);
+  // Each control shows its current value and opens a small picker
+  const setBar = (id, text, quiet) => {
+    const out = document.querySelector(`#${id} .sr-row-val`);
+    if (!out) return;
+    out.textContent = `${text} ›`;
+    out.classList.toggle('quiet', quiet);
   };
+  const pickOne = (title, options, current, onPick) => {
+    const { sheet, close } = fpSheet(title);
+    const box = document.createElement('div');
+    box.className = 'sr-opts';
+    for (const [value, text] of options) box.appendChild(fpButton(text, value === current, 'sr-opt', () => { close(); onPick(value); }));
+    sheet.appendChild(box);
+  };
+
+  const SORTS = [['newest', 'Newest listed'], ['oldest', 'Oldest listed'], ['ending', 'Ending soon']];
+  const drawSortBtn = () => setBar('sr-sort-btn', { newest: 'Newest', oldest: 'Oldest', ending: 'Ending soon' }[sortMode] || 'Newest', sortMode === 'newest');
+  document.getElementById('sr-sort-btn').onclick = () => pickOne('Sort', SORTS, sortMode, v => {
+    sortMode = v;
+    if (sortOwner) { sortOwner.lastSortMode = sortMode; saveData(); }
+    drawSortBtn(); rerender();
+  });
+  drawSortBtn();
+
+  const drawShowBtn = () => setBar('sr-show-all-btn', showAll ? 'All' : 'Unseen', !showAll);
+  document.getElementById('sr-show-all-btn').onclick = () => pickOne('Show', [['', 'Unseen only'], ['1', 'All, including seen']], showAll ? '1' : '', v => {
+    showAll = !!v;
+    drawShowBtn();
+    updateDigestCount(allItems, showAll);
+    rerender();
+  });
+  drawShowBtn();
 
   const loadStars = async () => {
     if (srStarPlayers) return true;
@@ -1514,23 +1577,13 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
       return true;
     } catch (e) { return false; }
   };
-  const drawStarBtn = () => {
-    const btn = document.getElementById('sr-star-btn');
-    if (!btn) return;
-    btn.classList.toggle('on', !!srStarMode);
-    btn.textContent = srStarMode === 'hof' ? '★ HOF' : srStarMode === 'stars' ? '★ Stars' : '☆ Stars';
-  };
-  document.getElementById('sr-star-btn').onclick = async () => {
-    const next = srStarMode === '' ? 'stars' : srStarMode === 'stars' ? 'hof' : '';
-    if (next && !(await loadStars())) {
-      const btn = document.getElementById('sr-star-btn');
-      if (btn) btn.textContent = 'Failed — try again';
-      return;
-    }
+  const drawStarBtn = () => setBar('sr-star-btn', srStarMode === 'hof' ? 'HOF' : srStarMode === 'stars' ? 'Stars' : 'Everyone', !srStarMode);
+  document.getElementById('sr-star-btn').onclick = () => pickOne('Players', [['', 'Everyone'], ['stars', 'Stars'], ['hof', 'HOF']], srStarMode, async next => {
+    if (next && !(await loadStars())) { setBar('sr-star-btn', 'Failed — try again', true); return; }
     srStarMode = next;
     drawStarBtn();
-    renderDigestItems(allItems, sortMode, filterText, key, showAll);
-  };
+    rerender();
+  });
   drawStarBtn();
   // No button on results for a sport without a list
   const members = !sortOwner ? [] : srData.groups.includes(sortOwner) ? srData.searches.filter(s => s.groupId === sortOwner.id) : [sortOwner];
@@ -1648,47 +1701,36 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     filterText = e.target.value.toLowerCase();
     renderDigestItems(allItems, sortMode, filterText, key, showAll);
   };
-  // Seller filter: your favorite sellers as one-tap chips plus a box for any other seller
-  const sellerBox = document.getElementById('sr-seller-filter');
-  const rerender = () => renderDigestItems(allItems, sortMode, filterText, key, showAll);
-  const drawSellers = (favs) => {
-    sellerBox.innerHTML = favs.map(n => `<button class="sr-chip-btn${srSeller.sel.has(n.toLowerCase()) ? ' on' : ''}" data-s="${n}">${n}</button>`).join('')
-      + `<input class="sr-search-input" id="sr-seller-text" placeholder="Seller…" value="${srSeller.text}" style="flex:1;min-width:90px;max-width:160px">`;
-    sellerBox.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
-      const k = b.dataset.s.toLowerCase();
-      if (srSeller.sel.has(k)) srSeller.sel.delete(k); else srSeller.sel.add(k);
-      b.classList.toggle('on'); rerender();
-    });
-    document.getElementById('sr-seller-text').oninput = (e) => { srSeller.text = e.target.value.trim().toLowerCase(); rerender(); };
+  // Seller filter: tick favorite sellers, or type any other seller
+  let favs = [];
+  const drawSellerBtn = () => {
+    const picked = [...favs.filter(n => srSeller.sel.has(n.toLowerCase())), ...(srSeller.text ? [srSeller.text] : [])];
+    setBar('sr-seller-btn', picked.join(', ') || 'All', !picked.length);
   };
-  drawSellers([]);
-  fetch(`${WORKER}/sb-data`).then(r => r.json()).then(d => drawSellers(d.favSellers || [])).catch(() => {});
-  document.querySelectorAll('#sr-sort-chips .sr-chip-btn').forEach(btn => {
-    btn.onclick = () => {
-      if (btn.dataset.val === 'newest' || btn.dataset.val === 'oldest') {
-        document.querySelectorAll('#sr-sort-chips .sr-chip-btn').forEach(b => b.classList.remove('on'));
-        btn.classList.add('on');
-        if (sortMode === 'newest') {
-          sortMode = 'oldest';
-          btn.dataset.val = 'oldest';
-          btn.textContent = 'Listed ↑';
-        } else {
-          sortMode = 'newest';
-          btn.dataset.val = 'newest';
-          btn.textContent = 'Listed ↓';
-        }
-      } else {
-        document.querySelectorAll('#sr-sort-chips .sr-chip-btn').forEach(b => b.classList.remove('on'));
-        btn.classList.add('on');
-        sortMode = btn.dataset.val;
-      }
-      if (sortOwner) {
-        sortOwner.lastSortMode = sortMode;
-        saveData();
-      }
-      renderDigestItems(allItems, sortMode, filterText, key, showAll);
-    };
-  });
+  document.getElementById('sr-seller-btn').onclick = () => {
+    const { sheet, close } = fpSheet('Seller', drawSellerBtn);
+    const box = document.createElement('div');
+    box.className = 'sr-opts';
+    for (const n of favs) {
+      const k = n.toLowerCase();
+      const b = fpButton(n, srSeller.sel.has(k), 'sr-opt', () => {
+        if (srSeller.sel.has(k)) srSeller.sel.delete(k); else srSeller.sel.add(k);
+        b.classList.toggle('on'); rerender();
+      });
+      box.appendChild(b);
+    }
+    const input = document.createElement('input');
+    input.className = 'sr-input';
+    input.style.marginTop = '10px';
+    input.placeholder = 'Another seller…';
+    input.value = srSeller.text;
+    input.oninput = () => { srSeller.text = input.value.trim().toLowerCase(); rerender(); };
+    sheet.append(box, input,
+      fpButton('Clear', false, 'sr-opt sr-sheet-clear', () => { srSeller = { sel: new Set(), text: '' }; rerender(); close(); }),
+      fpButton('Done', false, 'sr-save-btn sr-sheet-done', close));
+  };
+  drawSellerBtn();
+  fetch(`${WORKER}/sb-data`).then(r => r.json()).then(d => { favs = d.favSellers || []; drawSellerBtn(); }).catch(() => {});
 
   let allItems = [];
   try {

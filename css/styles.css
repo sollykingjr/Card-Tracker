@@ -2059,3 +2059,16 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .fp-input:focus-within { background: var(--acc-bg); }
 .fp-other { margin-top: 10px; }
 .sr-sheet .sr-save-btn.sr-sheet-done { height: 44px; }
+
+/* Results page controls */
+.sr-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.sr-bar .sr-row {
+  min-width: 0; min-height: 44px; padding: 0 12px; font-size: 13px;
+  background: var(--surf2); border: 1px solid var(--bdr2); border-radius: 12px;
+}
+.sr-bar .sr-row > span:first-child { color: var(--tx2); }
+.sr-sheet-clear { margin-top: 10px; text-align: center; }
+/* Any remaining choice buttons inside a picker */
+.sr-sheet-body .sr-chip-btn { min-height: 44px; border-radius: 12px; font-size: 14px; flex: 1 1 auto; }
+.sr-sheet-body .sr-form-row, .sr-sheet-body .sr-seller-row { flex-wrap: wrap; }
+.sr-sheet-body .sr-seller-row .sr-input { height: 44px; }
