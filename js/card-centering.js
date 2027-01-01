@@ -1,5 +1,5 @@
 // ── Centering on owned cards ─────────────────────────────────────────────────
-// A slot in the card modal, and a screen to measure the front and back scans and confirm the numbers.
+// The centering part of the card modal's grade pop-up, and a screen to measure the front and back scans and confirm the numbers.
 const ccSaved = new Map(); // itemId -> {front, back} | null
 
 const ccOwned = c => !!(CARD_DB_URL && c && c.itemId && !c.salePrice);
@@ -15,29 +15,18 @@ async function ccApi(query, body) {
   return d;
 }
 
-function ccSlotHtml(idx) {
-  const c = cards[idx];
-  if (!ccOwned(c) || !ccSaved.has(c.itemId)) return '';
-  const data = ccSaved.get(c.itemId);
-  const body = data
-    ? ['front', 'back'].filter(s => data[s]).map(s =>
-        `<div class="sval" style="font-size:14px">${s === 'front' ? 'Front' : 'Back'} &nbsp;L/R ${data[s].lr.map(Number).join('/')} &nbsp;·&nbsp; T/B ${data[s].tb.map(Number).join('/')}</div>`).join('')
-    : `<button onclick="ccOpen(${idx})" style="margin-top:4px;padding:0;background:none;border:none;color:var(--acc);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">Measure →</button>`;
-  return `<div class="scard" style="grid-column:1/-1;order:2"><div class="slbl">Centering</div>${body}</div>`;
-}
-
 const ccMenuHtml = idx => {
   const c = cards[idx];
   return ccOwned(c) && ccSaved.get(c.itemId) ? `<div class="ct-menu-item" onclick="ccOpen(${idx})">Edit centering</div>` : '';
 };
 
-// Fills the slot and the menu item, including in the copy of the modal that "Back" restores
+// Fills the menu item (including in the copy of the modal that "Back" restores) and any open grade pop-up
 function ccPaint(idx) {
-  for (const [name, html] of [['cc-slot', ccSlotHtml(idx)], ['cc-menu', ccMenuHtml(idx)]]) {
-    const box = document.getElementById(name);
-    if (box) box.innerHTML = html;
-    _modalMainHtml = _modalMainHtml.replace(new RegExp(`<!--${name}-->[\\s\\S]*?<!--/${name}-->`), () => `<!--${name}-->${html}<!--/${name}-->`);
-  }
+  const html = ccMenuHtml(idx);
+  const box = document.getElementById('cc-menu');
+  if (box) box.innerHTML = html;
+  _modalMainHtml = _modalMainHtml.replace(/<!--cc-menu-->[\s\S]*?<!--\/cc-menu-->/, () => `<!--cc-menu-->${html}<!--/cc-menu-->`);
+  if (ctGradeSheetDraw) ctGradeSheetDraw();
 }
 
 async function ccModal(idx) {

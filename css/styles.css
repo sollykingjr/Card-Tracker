@@ -2109,3 +2109,27 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .ct-filter-sidebar .ct-filter-rows .sr-row { padding-left: 10px; padding-right: 10px; font-size: 13px; }
 
 .sr-opt:disabled { opacity: .35; cursor: default; }
+
+/* Card pop-up: flat layout */
+.modal:has(.ct-flat) { border-radius: 10px 10px 0 0; }
+.modal:has(.ct-flat) .close-btn { border-radius: 6px; }
+.ct-flat button:not(.ct-menu-btn), .ct-flat input, .ct-flat select { border-radius: 6px !important; }
+.ct-flat .badge, .ct-flat div[style*="border-radius:20px"] { border-radius: 4px !important; }
+.ct-sub { font-size: 13px; line-height: 1.6; color: var(--tx2); margin-bottom: 14px; font-weight: 600; font-family: 'DM Mono', monospace; }
+.ct-money { display: flex; padding: 12px 0; margin-bottom: 14px; border-top: 1px solid var(--bdr2); border-bottom: 1px solid var(--bdr2); text-align: center; }
+.ct-money > div { flex: 1; min-width: 0; }
+.ct-money span { display: block; font-size: 12px; color: var(--tx2); }
+.ct-money b { display: block; font-size: 20px; margin-top: 2px; }
+.ct-money b span { display: inline; font-size: inherit; }
+.ct-money b .up { color: var(--up); }
+.ct-money b .dn { color: var(--dn); }
+.ct-label { font-size: 11px; color: var(--tx3); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 6px; }
+.ct-btns { display: flex; gap: 8px; }
+.ct-btn { flex: 1; min-width: 0; min-height: 40px; border: 1px solid var(--bdr2); background: var(--surf); color: var(--tx); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.ct-row { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 14px; padding: 13px 0; border: 0; border-top: 1px solid var(--bdr2); border-bottom: 1px solid var(--bdr2); border-radius: 0 !important; background: none; color: var(--tx2); font-size: 13px; font-family: inherit; text-align: left; }
+button.ct-row { cursor: pointer; }
+.ct-row b { color: var(--acc); }
+.ct-row b.quiet { color: var(--tx3); }
+.ct-grade-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.ct-sheet-val { font-size: 14px; font-weight: 700; color: var(--tx); margin-bottom: 8px; white-space: pre; }
+.sr-sheet .ct-label + .sr-opt { margin-bottom: 8px; }

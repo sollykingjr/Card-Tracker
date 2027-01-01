@@ -155,7 +155,7 @@ async function ctFetchInHand() {
     ctInHandCache = {};
   }
   ctRenderBody();
-  if (ctOpenCardIdx !== null) ctRenderTags(ctOpenCardIdx);
+  if (ctOpenCardIdx !== null) { ctRenderTags(ctOpenCardIdx); ctRenderInHand(ctOpenCardIdx); }
 }
 
 
@@ -210,24 +210,59 @@ function ctLoadEst() {
     .catch(() => { ctEstLoad = null; }); // try again on the next open
 }
 
+// The card pop-up shows one "Grade & centering" row; the choices open in a pop-up.
+let ctGradeSheetDraw = null;
+
+const ctEstLabel = est => (CT_EST_GRADES.find(g => g[0] === est) || [est, est])[1];
+
 function ctGradeHtml(idx) {
   const c = cards[idx];
-  const tile = (label, body) => `<div class="scard" style="grid-column:1/-1;order:2"><div class="slbl">${label}</div>${body}</div>`;
   const est = ctEstCache[c.itemId] || '';
-  if (c.grade) return tile('Grade', `<div class="sval">${c.grade}</div>`);
-  if (!c.itemId || (c.salePrice && !est)) return '';
-  if (c.salePrice) return tile('Estimated grade', `<div class="sval">${(CT_EST_GRADES.find(g => g[0] === est) || [est, est])[1]}</div>`);
-  return tile('Estimated grade', `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${CT_EST_GRADES.map(([v, label]) =>
-    `<button onclick="ctSetEst(${idx}, '${v}')" style="flex:1 0 auto;min-width:44px;height:36px;padding:0 10px;border:1px solid ${v === est ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:8px;background:${v === est ? 'var(--acc-bg)' : 'var(--surf2)'};color:${v === est ? 'var(--acc)' : 'var(--tx2)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${label}</button>`).join('')}</div>`);
+  if (!c.itemId) return c.grade ? `<div class="ct-row"><span>Grade</span><b>${c.grade}</b></div>` : '';
+  const value = c.grade || (est ? 'Est. ' + ctEstLabel(est) : '');
+  if (c.salePrice) return value ? `<div class="ct-row"><span>Grade</span><b>${value}</b></div>` : '';
+  return `<button type="button" class="ct-row" onclick="ctOpenGrade(${idx})"><span>Grade &amp; centering</span><b class="${value ? '' : 'quiet'}">${value || 'Not set'} ›</b></button>`;
 }
 
-// Fills the tile, including in the copy of the modal that "Back" restores
+// Fills the row, including in the copy of the modal that "Back" restores
 function ctRenderGrade(idx) {
   if (!cards[idx]) return;
   const html = ctGradeHtml(idx);
   const box = document.getElementById('ct-grade');
   if (box) box.innerHTML = html;
   _modalMainHtml = _modalMainHtml.replace(/<!--ct-grade-->[\s\S]*?<!--\/ct-grade-->/, () => `<!--ct-grade-->${html}<!--/ct-grade-->`);
+  if (ctGradeSheetDraw) ctGradeSheetDraw();
+}
+
+function ctOpenGrade(idx) {
+  const c = cards[idx];
+  if (!c) return;
+  const { sheet, close } = fpSheet('Grade & centering', () => { ctGradeSheetDraw = null; });
+  const body = document.createElement('div');
+  sheet.appendChild(body);
+  ctGradeSheetDraw = () => {
+    const est = ctEstCache[c.itemId] || '';
+    body.innerHTML = '';
+    const label = text => { const d = document.createElement('div'); d.className = 'ct-label'; d.textContent = text; return d; };
+    if (c.grade) body.append(label('Grade'), Object.assign(document.createElement('div'), { className: 'ct-sheet-val', textContent: c.grade }));
+    else {
+      const grid = document.createElement('div');
+      grid.className = 'ct-grade-grid';
+      for (const [v, text] of CT_EST_GRADES) grid.appendChild(fpButton(text, v === est, 'sr-opt', () => ctSetEst(idx, v)));
+      body.append(label('Estimated grade'), grid);
+    }
+    if (ccOwned(c)) {
+      body.append(label('Centering'));
+      const data = ccSaved.get(c.itemId);
+      for (const side of ['front', 'back']) {
+        if (data?.[side]) body.append(Object.assign(document.createElement('div'), { className: 'ct-sheet-val',
+          textContent: `${side === 'front' ? 'Front' : 'Back'}  L/R ${data[side].lr.map(Number).join('/')}  ·  T/B ${data[side].tb.map(Number).join('/')}` }));
+      }
+      body.append(fpButton(data ? 'Edit centering' : 'Measure →', false, 'sr-opt', () => { close(); ccOpen(idx); }));
+    }
+    body.append(fpButton('Done', false, 'sr-save-btn sr-sheet-done', close));
+  };
+  ctGradeSheetDraw();
 }
 
 // Tapping the selected grade again clears it.
@@ -254,20 +289,32 @@ async function ctSetEst(idx, value) {
   }
 }
 
+// The price row at the top of the card pop-up
+function ctMoneyHtml(c) {
+  const money = v => v == null ? '—' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2);
+  const profit = () => {
+    const n = safeNum(c.netProfit, true);
+    return ['Profit', `<span class="${n >= 0 ? 'up' : 'dn'}">${n >= 0 ? '+' : ''}${money(n)}</span>`];
+  };
+  const cols = [['Paid', money(safeNum(c.purchasePrice))]];
+  if (c.salePrice) cols.push(['Sale price', money(ctSaleProceeds(c))], profit());
+  else if (c.daysOwned !== '' && c.daysOwned != null) cols.push(profit()); // refunded: the cost is a loss
+  else if (ctIsInHand(c)) cols.push(['eBay target', money(ctTargetPrice(c.purchasePrice, 'ebay'))], ['PayPal target', money(ctTargetPrice(c.purchasePrice, 'paypal'))]);
+  else cols.push(['COMC target', money(ctTargetPrice(c.purchasePrice, 'comc'))]);
+  return `<div class="ct-money">${cols.map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join('')}</div>`;
+}
+
+// Keeps the price row and the ⋮ In Hand item current, including in the copy "Back" restores
 function ctRenderInHand(idx) {
-  const box = document.getElementById('ct-inhand');
   const c = cards[idx];
-  if (!box || !c || !c.itemId) { if (box) box.innerHTML = ''; return; }
-  if (c.salePrice) {
-    box.innerHTML = `<div style="font-size:11px;color:var(--tx3);text-align:center;padding:8px 0">Sold — In Hand not applicable</div>`;
-    return;
+  if (!c) return;
+  const item = !c.itemId || c.salePrice ? '' :
+    `<div class="ct-menu-item" onclick="ctToggleInHand(${idx})">${ctIsInHand(c) ? '✓ In Hand' : 'Mark In Hand'}</div>`;
+  for (const [id, mark, html] of [['ct-inhand', 'ct-ih', item], ['ct-money', 'ct-money', ctMoneyHtml(c)]]) {
+    const box = document.getElementById(id);
+    if (box) box.innerHTML = html;
+    _modalMainHtml = _modalMainHtml.replace(new RegExp(`<!--${mark}-->[\\s\\S]*?<!--/${mark}-->`), () => `<!--${mark}-->${html}<!--/${mark}-->`);
   }
-  const isIn = ctIsInHand(c);
-  box.innerHTML = `
-    <button onclick="ctToggleInHand(${idx})" style="width:100%;height:40px;border:1px solid ${isIn ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:10px;background:${isIn ? 'var(--acc-bg)' : 'var(--surf2)'};color:${isIn ? 'var(--acc)' : 'var(--tx2)'};font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">
-      ${isIn ? '✓ In Hand' : 'Mark In Hand'}
-    </button>
-  `;
 }
 
 async function ctToggleInHand(idx) {
@@ -1145,72 +1192,52 @@ function ctOpenCard(idx) {
   const c = cards[idx];
   if (!c) return;
   ctOpenCardIdx = idx;
+  const itemIdJs = (c.itemId||'').replace(/'/g,"\\'");
+  const serial = c.serialNo ? (c.qtyManufactured ? `${c.serialNo}/${c.qtyManufactured}` : c.serialNo) : '';
+  const dates = [
+    fmtShortDate(c.datePurchased) !== '—' ? 'Bought ' + fmtShortDate(c.datePurchased) : '',
+    c.salePrice && fmtShortDate(c.transactionDate) !== '—' ? 'Sold ' + fmtShortDate(c.transactionDate) : ''
+  ].filter(Boolean).join(' · ');
   const ctModalHtml = `
+    <div class="ct-flat">
     <button class="ct-menu-btn" onclick="ctToggleMenu(event)">⋮</button>
     <div class="ct-menu" id="ct-menu">
+      <div id="ct-inhand"><!--ct-ih--><!--/ct-ih--></div>
       <div class="ct-menu-item" onclick="ctRefreshScans()">Refresh Scans</div>
       <div class="ct-menu-item" onclick="ctShowEditMetadata(${idx})">Edit Metadata</div>
       <div id="cc-menu"><!--cc-menu--><!--/cc-menu--></div>
       ${!c.salePrice ? `<div class="ct-menu-item" onclick="lotAdd(${idx}, this)">Add to lot</div>` : ''}
       ${CARD_DB_URL && safeNum(c.salePrice) > 0 ? `<div class="ct-menu-item" onclick="ctShowRefund(${idx})">Refund / cancel sale</div>` : ''}
       ${CARD_DB_URL && !c.salePrice ? `<div class="ct-menu-item" onclick="ctMarkGift(${idx})">Mark as gift</div>` : ''}
-      <div class="ct-menu-item" onclick="ebayOpenListingForm('${(c.itemId||'').replace(/'/g,"\\'")}')">List on eBay</div>
-      ${ctGetTags(c).includes('Listed') ? `<div class="ct-menu-item" onclick="emlOpenForCard('${(c.itemId||'').replace(/'/g,"\\'")}')">Edit eBay listing</div>` : ''}
+      <div class="ct-menu-item" onclick="ebayOpenListingForm('${itemIdJs}')">List on eBay</div>
+      ${ctGetTags(c).includes('Listed') ? `<div class="ct-menu-item" onclick="emlOpenForCard('${itemIdJs}')">Edit eBay listing</div>` : ''}
     </div>
     <div class="mname">${c.fullCard || c.playerDisplay || '—'}</div>
-    <div class="mitemid">${c.itemId || '—'}</div>
+    <div class="ct-sub">${[c.itemId || '—', serial].filter(Boolean).join(' · ')}${dates ? `<br>${dates}` : ''}</div>
     <div id="ct-drafts"><!--ct-dr--><!--/ct-dr--></div>
     <div id="ct-scans" style="margin-bottom:12px"></div>
-        <div class="sgrid">
-      <div class="scard"><div class="slbl">Serial No</div><div class="sval">${c.serialNo || '—'}</div></div>
-      <div class="scard"><div class="slbl">Purchase price</div><div class="sval">$${safeNum(c.purchasePrice).toFixed(2)}</div></div>
-      ${(() => {
-        if (c.salePrice) {
-          // Shown as net proceeds (sale minus tax, fees and shipping), same as the row tiles and the breakdown's "Net proceeds" row
-          return `<div class="scard"><div class="slbl">Sale price</div><div class="sval">$${ctSaleProceeds(c).toFixed(2)}</div></div>`;
-        }
-        if (ctIsInHand(c)) {
-          const ep =ctTargetPrice(c.purchasePrice, 'ebay');
-          return `<div class="scard sc-target"><div class="slbl">eBay Target Price</div><div class="sval">${ep ? '$'+ep.toFixed(2) : '—'}</div></div>`;
-        }
-        const cp = ctTargetPrice(c.purchasePrice, 'comc');
-        return `<div class="scard"><div class="slbl">COMC Target Price</div><div class="sval">${cp ? '$'+cp.toFixed(2) : '—'}</div></div>`;
-      })()}
-      <div class="scard"><div class="slbl">Net profit</div><div class="sval"><span class="${safeNum(c.netProfit,true)>=0?'up':'dn'}">${safeNum(c.netProfit,true)>=0?'+':''}$${safeNum(c.netProfit,true).toFixed(2)}</span></div></div>
-      <div class="scard"><div class="slbl">Purchase Date</div><div class="sval">${fmtShortDate(c.datePurchased)}</div></div>
-      ${(() => {
-        if (c.salePrice) {
-          return `<div class="scard"><div class="slbl">Sale Date</div><div class="sval">${fmtShortDate(c.transactionDate)}</div></div>`;
-        }
-        if (ctIsInHand(c)) {
-          const pp = ctTargetPrice(c.purchasePrice, 'paypal');
-          return `<div class="scard sc-target"><div class="slbl">PayPal Target Price</div><div class="sval">${pp ? '$'+pp.toFixed(2) : '—'}</div></div>`;
-        }
-        return `<div class="scard"><div class="slbl">Sale Date</div><div class="sval">—</div></div>`;
-      })()}
-      <div id="ct-grade" style="display:contents"><!--ct-grade--><!--/ct-grade--></div>
-      <div id="cc-slot" style="display:contents"><!--cc-slot--><!--/cc-slot--></div>
+    <div id="ct-money"><!--ct-money-->${ctMoneyHtml(c)}<!--/ct-money--></div>
+    <div class="ct-label">Search</div>
+    <div id="ct-searchname" style="font-size:13px;color:var(--tx2);line-height:1.4;margin-bottom:8px;overflow-wrap:anywhere"><!--ct-sn-->${ctEsc(ctSearchInfo(idx).name)}<!--/ct-sn--></div>
+    <div class="ct-btns">
+      <button class="ct-btn" onclick="ctSearchOn(${idx}, 'cardladder')">Card Ladder</button>
+      <button class="ct-btn" onclick="ctSearchOn(${idx}, 'comc')">COMC</button>
+      <button class="ct-btn" onclick="ctSearchOn(${idx}, 'ebay')">eBay</button>
+      <button class="ct-btn" id="ct-tcgbtn" style="display:none"></button>
     </div>
+    <div id="ct-grade"><!--ct-grade--><!--/ct-grade--></div>
     <div id="ct-tcg"></div>
-     <div style="display:flex;gap:8px;margin-top:4px">
-       <button onclick="ctCopyId('${(c.itemId||'').replace(/'/g,"\\'")}', this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Copy Item ID</button>
-       <button onclick="ctCopyName(${idx}, this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Copy Item Name</button>
-       <button onclick="ctAddToNameList(${idx}, this)" style="flex:1;height:40px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">${ctNameList.includes(c.itemId) ? 'In Name List ✓' : 'Copy to Name List'}</button>
-     </div>
-     <button onclick="ctEditSearchName(${idx})" style="width:100%;height:40px;margin-top:8px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Edit Card Name</button>
-     <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px">Search Options</div>
-     <div id="ct-searchname" style="font-size:13px;color:var(--tx2);line-height:1.4;margin-bottom:8px;overflow-wrap:anywhere"><!--ct-sn-->${ctEsc(ctSearchInfo(idx).name)}<!--/ct-sn--></div>
-     <div style="display:flex;gap:8px">
-       <button onclick="ctSearchOn(${idx}, 'cardladder')" style="flex:1;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Card Ladder</button>
-       <button onclick="ctSearchOn(${idx}, 'comc')" style="flex:1;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">COMC</button>
-       <button onclick="ctSearchOn(${idx}, 'ebay')" style="flex:1;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">eBay</button>
-       <button id="ct-tcgbtn" style="display:none;flex:1;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">TCGplayer</button>
-     </div>
-    <div id="ct-inhand" style="margin-top:12px"></div>
+    <div class="ct-btns" style="margin-top:12px">
+      <button class="ct-btn" onclick="ctCopyId('${itemIdJs}', this)">Copy Item ID</button>
+      <button class="ct-btn" onclick="ctCopyName(${idx}, this)">Copy Item Name</button>
+      <button class="ct-btn" onclick="ctAddToNameList(${idx}, this)">${ctNameList.includes(c.itemId) ? 'In Name List ✓' : 'Copy to Name List'}</button>
+    </div>
+    <div class="ct-btns" style="margin-top:8px"><button class="ct-btn" onclick="ctEditSearchName(${idx})">Edit Card Name</button></div>
     <div id="ct-listing" style="margin-top:12px"></div>
     <div id="ct-tags" style="margin-top:14px"></div>
     <div id="ct-lot-info"><!--ct-lot--><!--/ct-lot--></div>
     <div id="ct-sale" style="margin-top:14px"></div>
+    </div>
   `;
   _modalMainHtml = ctModalHtml;
   document.getElementById('mcontent').innerHTML = ctModalHtml;
