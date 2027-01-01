@@ -55,7 +55,7 @@ export function filterByPlayers(items, search, keys) {
 // "Chipper Jones $22 (auction), Chone Figgins $4 (BIN) +3 more stars". Hall of Famers first.
 // items are the listings being announced; in a group each one carries the searchId it came from.
 const PUSH_NAMES = 5;
-const PUSH_DEFAULT = 'Tap to view new listings.';
+export const PUSH_DEFAULT = 'Tap to view new listings.';
 
 export async function playerPushMessage(env, owner, items, searches) {
   try {

@@ -1,6 +1,7 @@
 // ── search-alerts.js — eBay search building, cron jobs, digests, run/mark-seen
 import { notifyCronFailure } from './misc.js';
-import { loadPlayerKeys, filterByPlayers, playerPushMessage } from './watch-players.js';
+import { loadPlayerKeys, filterByPlayers, playerPushMessage, PUSH_DEFAULT } from './watch-players.js';
+import { keywordPushItems, keywordPushMessage } from './push-keywords.js';
 import { listBuyList, listRecentEvList } from './prospect-current.js';
 import { builtInWatchSearches, WATCH_BIN_KEY, WATCH_AUCTION_KEY } from './prospect-watch.js';
 
@@ -257,7 +258,7 @@ export async function checkPlayerSearches(env) {
     const etHour = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false });
     const hour = parseInt(etHour);
     // Only listings from searches that notify are counted and named
-    const announce = dedupeNewItems(digestItems, groupMapped.filter(i => wantsPush(group, data.searches, i.searchId)));
+    const announce = dedupeNewItems(digestItems, keywordPushItems(groupMapped.filter(i => wantsPush(group, data.searches, i.searchId)), group, data.searches));
     if (hour >= 7 && hour < 22 && announce.length > 0) {
       await fetch('https://api.pushover.net/1/messages.json', {
         method: 'POST',
@@ -266,7 +267,7 @@ export async function checkPlayerSearches(env) {
           token: env.PUSHOVER_TOKEN,
           user: env.PUSHOVER_USER,
           title: `🔍 ${group.label}: ${announce.length} new listing${announce.length !== 1 ? 's' : ''}`,
-          message: await playerPushMessage(env, group, announce, data.searches),
+          message: await pushMessage(env, group, announce, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
           url_title: 'View in App'
         })
@@ -335,15 +336,16 @@ for (const search of searches) {
     const etHour = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false });
     const hour = parseInt(etHour);
     const withinHours = hour >= 7 && hour < 22;
-    if (search.notify !== false && withinHours && filteredItems.length > 0) {
+    const announce = keywordPushItems(newMapped, search, data.searches);
+    if (search.notify !== false && withinHours && announce.length > 0) {
       await fetch('https://api.pushover.net/1/messages.json', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           token: env.PUSHOVER_TOKEN,
           user: env.PUSHOVER_USER,
-          title: `🔍 ${search.label}: ${filteredItems.length} new listing${filteredItems.length !== 1 ? 's' : ''}`,
-          message: await playerPushMessage(env, search, newMapped, data.searches),
+          title: `🔍 ${search.label}: ${announce.length} new listing${announce.length !== 1 ? 's' : ''}`,
+          message: await pushMessage(env, search, announce, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${search.digestKey}`,
           url_title: 'View in App'
         })
@@ -363,6 +365,12 @@ for (const search of searches) {
     const trimmed = archiveItems.filter(item => new Date(item.date).getTime() > sevenDaysAgo);
     await env.CACHE.put(archiveKey, JSON.stringify([...trimmed, ...dedupeNewItems(trimmed, newMapped)]));
   }
+}
+
+// Player names when Stars/HOF naming finds some, else the keyword matches, else the plain line.
+async function pushMessage(env, owner, items, searches) {
+  const named = await playerPushMessage(env, owner, items, searches);
+  return (named === PUSH_DEFAULT && keywordPushMessage(items, owner, searches)) || named;
 }
 
 // In a "per_search" group each search's own Notify wins; unset ones, and other groups, follow the group's.
@@ -579,7 +587,7 @@ export async function sendPlayerDigestNotification(env) {
     const existing = await env.CACHE.get(group.digestKey);
     const items = existing ? JSON.parse(existing) : [];
     if (items.length === 0) continue;
-    const unseen = items.filter(i => !i.seen && (group.schedule !== 'per_search' || wantsPush(group, data.searches, i.searchId)));
+    const unseen = keywordPushItems(items.filter(i => !i.seen && (group.schedule !== 'per_search' || wantsPush(group, data.searches, i.searchId))), group, data.searches);
     if (unseen.length === 0) continue;
     await fetch('https://api.pushover.net/1/messages.json', {
       method: 'POST',
@@ -588,7 +596,7 @@ export async function sendPlayerDigestNotification(env) {
         token: env.PUSHOVER_TOKEN,
         user: env.PUSHOVER_USER,
         title: `🔍 ${group.label}: ${unseen.length} new listing${unseen.length !== 1 ? 's' : ''} overnight`,
-        message: await playerPushMessage(env, group, unseen, data.searches),
+        message: await pushMessage(env, group, unseen, data.searches),
         url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
         url_title: 'View in App'
       })
@@ -600,7 +608,7 @@ export async function sendPlayerDigestNotification(env) {
     const existing = await env.CACHE.get(search.digestKey);
     const items = existing ? JSON.parse(existing) : [];
     if (items.length === 0) continue;
-    const unseen = items.filter(i => !i.seen);
+    const unseen = keywordPushItems(items.filter(i => !i.seen), search, data.searches);
     if (unseen.length === 0) continue;
     await fetch('https://api.pushover.net/1/messages.json', {
       method: 'POST',
@@ -609,7 +617,7 @@ export async function sendPlayerDigestNotification(env) {
         token: env.PUSHOVER_TOKEN,
         user: env.PUSHOVER_USER,
         title: `🔍 ${search.label}: ${unseen.length} new listing${unseen.length !== 1 ? 's' : ''} overnight`,
-        message: await playerPushMessage(env, search, unseen, data.searches),
+        message: await pushMessage(env, search, unseen, data.searches),
         url: `https://sollykingjr.github.io/Card-Tracker?digest=${search.digestKey}`,
         url_title: 'View in App'
       })

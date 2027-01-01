@@ -247,7 +247,9 @@ async function initSearchResults() {
             </div>
           </div>
           <div id="sr-keywords-wrap" style="display:none">
-            <input class="sr-input" id="sr-keywords" placeholder="Notification keywords, comma separated (e.g. 2005,2006,psa)">
+            <div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx3);padding:12px 2px 8px">Keywords, comma separated</div>
+            <input class="sr-input" id="sr-keywords" placeholder="e.g. PSA, SGC, BGS, Auto">
+            <div style="font-size:12px;color:var(--tx3);padding:8px 2px 0">Only listings matching one of these are pushed. Search results are not filtered.</div>
           </div>
           <div id="sr-player-wrap">
             <div class="sr-form-section">Players</div>
@@ -1010,7 +1012,6 @@ function openSearchForm(search, presetGroupId) {
     document.getElementById('sr-us-only').checked = search.usOnly || false;
     // In a Per search group an unset search follows the group's Notify
     document.getElementById('sr-notify').checked = srPerSearchGroup(currentGroup?.id) ? (search.notify ?? currentGroup.notify !== false) : search.notify !== false;
-    document.getElementById('sr-keywords-wrap').style.display = search.notify !== false ? 'block' : 'none';
     document.getElementById('sr-min-price').value = search.minPrice || '';
     document.getElementById('sr-max-price').value = search.maxPrice || '';
     document.getElementById('sr-include-keywords').value = search.includeKeywords || '';
@@ -1137,11 +1138,10 @@ function srBuildFormRows() {
     ['Alerts', [
       chips('Schedule', 'sr-schedule-chips', '', [$('sr-schedule-row')]),
       toggle('Notify', 'sr-notify', [$('sr-notify-row')]),
-      chips('Name players in push', 'sr-push-chips', 'Off', [$('sr-push-row')],
-        { visible: () => !shown($('sr-notify-row')) || $('sr-notify').checked }),
-      { label: 'Notification keywords', els: [$('sr-keywords-wrap')], quiet: 'None',
+      // One pop-up for both: Stars/HOF naming (standalone searches) and this search's push keywords
+      { label: 'Push players & keywords', els: [$('sr-push-row'), $('sr-keywords-wrap')], quiet: 'Off', pick: true, stay: true,
         visible: () => !shown($('sr-notify-row')) || $('sr-notify').checked,
-        value: () => $('sr-keywords').value.trim() || 'None' },
+        value: () => [shown($('sr-push-row')) && getChipVal('sr-push-chips') && chipText('sr-push-chips'), $('sr-keywords').value.trim()].filter(Boolean).join(' · ') || 'Off' },
       // Daily digest only applies to standalone searches
       toggle('Daily digest', 'sr-daily-digest', [$('sr-daily-digest-row')], { visible: () => !$('sr-group-select').value })
     ]],
@@ -1219,7 +1219,7 @@ function srAssembleRows(form, groups, headIds) {
       body.className = def.select || def.toggle ? 'sr-sheet-src' : def.pick ? 'sr-sheet-pick' : 'sr-sheet-body';
       body.append(...def.els);
       sheet.appendChild(body);
-      if (!def.pick) {
+      if (!def.pick || def.stay) {
         const done = document.createElement('button');
         done.type = 'button';
         done.className = 'sr-save-btn sr-sheet-done';
@@ -1248,7 +1248,7 @@ function srAssembleRows(form, groups, headIds) {
         sheet.classList.add('open');
       };
       // Single-choice chip pickers close as soon as one is tapped
-      if (def.pick && !def.select && !def.toggle) {
+      if (def.pick && !def.stay && !def.select && !def.toggle) {
         sheet.addEventListener('click', e => { if (e.target.closest('.sr-chip-btn')) srCloseSheet(); });
       }
       srRows.push(row);
@@ -1327,7 +1327,7 @@ function updateScheduleNotifyVisibility(groupId) {
   const nightly = getChipVal('sr-schedule-chips') === 'nightly';
   document.getElementById('sr-schedule-row').style.display = usesOwnSchedule(groupId) ? '' : 'none';
   document.getElementById('sr-notify-row').style.display = (hasGroup ? !srPerSearchGroup(groupId) : nightly) ? 'none' : '';
-  document.getElementById('sr-keywords-wrap').style.display = hasGroup ? 'none' : (document.getElementById('sr-notify').checked ? 'block' : 'none');
+  document.getElementById('sr-keywords-wrap').style.display = 'block'; // the Push keywords row hides itself when Notify is off
 }
 
 function closeSearchForm() {
