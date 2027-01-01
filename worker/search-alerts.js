@@ -1,5 +1,6 @@
 // ── search-alerts.js — eBay search building, cron jobs, digests, run/mark-seen
 import { notifyCronFailure } from './misc.js';
+import { loadPlayerKeys, filterByPlayers } from './watch-players.js';
 import { listBuyList, listRecentEvList } from './prospect-current.js';
 import { builtInWatchSearches, WATCH_BIN_KEY, WATCH_AUCTION_KEY } from './prospect-watch.js';
 
@@ -149,6 +150,7 @@ export async function checkPlayerSearches(env) {
   const data = saved ? JSON.parse(saved) : { groups: [], searches: [] };
   data.searches = await expandProspectSearches(env, [...(data.searches || []), ...(await builtInWatchSearches(env))]);   // saved searches + the built-in Prospect Watch pair
   const firstAutoMap = await loadFirstAutoMap(env, data.searches);
+  const playerKeys = await loadPlayerKeys(env, data.searches);
   await pruneProspectDigests(env, data.searches, firstAutoMap);
   const searches = (data.searches || []).filter(s => !s.groupId);
   const groups = data.groups || [];
@@ -203,6 +205,7 @@ export async function checkPlayerSearches(env) {
       }
 
       if (search.prospectList) items = filterFirstAutos(items, firstAutoMap);
+      items = filterByPlayers(items, search, playerKeys);
       if (search.excludeKeywords) {
         const excl = search.excludeKeywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
         items = items.filter(item => !excl.some(kw => item.title.toLowerCase().includes(kw)));
@@ -295,6 +298,7 @@ for (const search of searches) {
     // Apply exclude/include keyword filters
     let filteredItems = newItems;
     if (search.prospectList) filteredItems = filterFirstAutos(filteredItems, firstAutoMap);
+    filteredItems = filterByPlayers(filteredItems, search, playerKeys);
     if (search.excludeKeywords) {
       const excl = search.excludeKeywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
       filteredItems = filteredItems.filter(item => !excl.some(kw => item.title.toLowerCase().includes(kw)));
@@ -370,6 +374,7 @@ export async function checkNightlySearches(env) {
   const data = saved ? JSON.parse(saved) : { groups: [], searches: [] };
   data.searches = await expandProspectSearches(env, [...(data.searches || []), ...(await builtInWatchSearches(env))]);   // saved searches + the built-in Prospect Watch pair
   const firstAutoMap = await loadFirstAutoMap(env, data.searches);
+  const playerKeys = await loadPlayerKeys(env, data.searches);
   await pruneProspectDigests(env, data.searches, firstAutoMap);
   const groups = (data.groups || []).filter(g => g.schedule === 'nightly' || g.schedule === 'per_search');
   const searches = (data.searches || []).filter(s => !s.groupId && s.schedule === 'nightly');
@@ -437,6 +442,7 @@ export async function checkNightlySearches(env) {
     }
 
       if (search.prospectList) newItems = filterFirstAutos(newItems, firstAutoMap);
+      newItems = filterByPlayers(newItems, search, playerKeys);
       if (search.excludeKeywords) {
         const excl = search.excludeKeywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
         newItems = newItems.filter(item => !excl.some(kw => item.title.toLowerCase().includes(kw)));
@@ -514,6 +520,7 @@ export async function checkNightlySearches(env) {
     }
 
     if (search.prospectList) items = filterFirstAutos(items, firstAutoMap);
+    items = filterByPlayers(items, search, playerKeys);
     if (search.excludeKeywords) {
       const excl = search.excludeKeywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
       items = items.filter(item => !excl.some(kw => item.title.toLowerCase().includes(kw)));
@@ -770,6 +777,7 @@ export async function handleRunSearch(request, env, cors) {
       : [search]);
     const allItems = [];
     const firstAutoMap = await loadFirstAutoMap(env, searchList);
+    const playerKeys = await loadPlayerKeys(env, searchList);
     await pruneProspectDigests(env, searchList, firstAutoMap);
 
     for (const s of searchList) {
@@ -786,6 +794,7 @@ export async function handleRunSearch(request, env, cors) {
       }
 
       if (s.prospectList) filtered = filterFirstAutos(filtered, firstAutoMap);
+      filtered = filterByPlayers(filtered, s, playerKeys);
       if (s.excludeKeywords) {
         const excl = s.excludeKeywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
         filtered = filtered.filter(item => !excl.some(kw => item.title.toLowerCase().includes(kw)));

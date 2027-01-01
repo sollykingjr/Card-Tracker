@@ -240,6 +240,14 @@ async function initSearchResults() {
           <div id="sr-keywords-wrap" style="display:none">
             <input class="sr-input" id="sr-keywords" placeholder="Notification keywords, comma separated (e.g. 2005,2006,psa)">
           </div>
+          <div id="sr-player-wrap">
+            <div class="sr-form-section">Players</div>
+            <div class="sr-chip-row" id="sr-player-chips">
+              <button class="sr-chip-btn on" data-val="">All</button>
+              <button class="sr-chip-btn" data-val="stars">Stars</button>
+              <button class="sr-chip-btn" data-val="hof">HOF</button>
+            </div>
+          </div>
           <div class="sr-form-section">Include Keywords</div>
           <div class="sr-and-or" id="sr-include-logic">
             <button class="sr-chip-btn on" data-val="OR">OR</button>
@@ -932,6 +940,8 @@ function openSearchForm(search, presetGroupId) {
     setChip('sr-type-chips', search.listingType || 'BOTH');
     setChip('sr-schedule-chips', search.schedule || 'hourly');
     setChip('sr-include-logic', search.includeLogic || 'OR');
+    setChip('sr-player-chips', search.playerFilter || '');
+    srShowPlayerRow();
 
     // Show/hide schedule+notify based on group
     updateScheduleNotifyVisibility(sel.value);
@@ -959,6 +969,7 @@ function openSearchForm(search, presetGroupId) {
       search.includeKeywords = document.getElementById('sr-include-keywords').value || '';
       search.includeLogic = getChipVal('sr-include-logic') || 'OR';
       search.excludeKeywords = document.getElementById('sr-exclude-keywords').value || '';
+      search.playerFilter = srPlayerValue();
       search.dailyDigest = document.getElementById('sr-daily-digest').checked;
       search.showOnHome = document.getElementById('sr-show-on-home').checked;
       await saveData();
@@ -1046,6 +1057,8 @@ function clearSearchForm() {
   document.querySelectorAll('#sr-type-chips .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
   document.querySelectorAll('#sr-schedule-chips .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
   document.querySelectorAll('#sr-include-logic .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
+  document.querySelectorAll('#sr-player-chips .sr-chip-btn').forEach((b,i) => b.classList.toggle('on', i===0));
+  srShowPlayerRow();
   document.getElementById('sr-schedule-row').style.display = '';
   document.getElementById('sr-notify-row').style.display = '';
   document.getElementById('sr-keywords-wrap').style.display = 'block';
@@ -1082,7 +1095,8 @@ async function saveSearch() {
     maxPrice: document.getElementById('sr-max-price').value || '',
     includeKeywords: document.getElementById('sr-include-keywords').value || '',
     includeLogic: getChipVal('sr-include-logic') || 'OR',
-    excludeKeywords: document.getElementById('sr-exclude-keywords').value || ''
+    excludeKeywords: document.getElementById('sr-exclude-keywords').value || '',
+    playerFilter: srPlayerValue()
   });
 
   await saveData();
@@ -1151,6 +1165,8 @@ function wireForm() {
   wireChips('sr-condition-chips');
   wireChips('sr-type-chips');
   wireChips('sr-include-logic');
+  wireChips('sr-player-chips');
+  document.querySelectorAll('#sr-category-chips .sr-chip-btn, #sr-sport-chips .sr-chip-btn').forEach(b => b.addEventListener('click', srShowPlayerRow));
   wireChips('sr-schedule-chips');
   document.querySelectorAll('#sr-schedule-chips .sr-chip-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1164,6 +1180,21 @@ let srSeller = { sel: new Set(), text: '' };   // seller filter for the open res
 
 // ── Stars filter: All → Stars (everyone on the saved player list) → HOF ───────
 let srStarMode = '';          // '', 'stars' or 'hof'
+const SR_STAR_SPORTS = ['Baseball'];   // sports that have a player list so far
+// Whether a saved search can use the list: a sports search set to a listed sport, or All
+function srStarsApply(s) {
+  return !['gaming', 'nonsport'].includes(s.categoryType) && (!s.sport || SR_STAR_SPORTS.includes(s.sport));
+}
+// The search form only offers Players when the list fits the chosen category and sport
+function srFormStarsApply() {
+  return srStarsApply({ categoryType: getChipVal('sr-category-chips'), sport: getChipVal('sr-sport-chips') });
+}
+function srPlayerValue() {
+  return srFormStarsApply() ? getChipVal('sr-player-chips') : '';
+}
+function srShowPlayerRow() {
+  document.getElementById('sr-player-wrap').style.display = srFormStarsApply() ? '' : 'none';
+}
 let srStarPlayers = null;     // [{ key, hof }] once loaded
 const SR_STAR_ALIASES = { 'ichiro suzuki': ['ichiro'], 'pete crow armstrong': ['pca'] };
 
@@ -1272,6 +1303,12 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     renderDigestItems(allItems, sortMode, filterText, key, showAll);
   };
   drawStarBtn();
+  // No button on results for a sport without a list
+  const members = !sortOwner ? [] : srData.groups.includes(sortOwner) ? srData.searches.filter(s => s.groupId === sortOwner.id) : [sortOwner];
+  if (members.length && !members.some(srStarsApply)) {
+    srStarMode = '';
+    document.getElementById('sr-star-btn').style.display = 'none';
+  }
 
   document.getElementById('sr-mark-seen-btn').onclick = async (e) => {
     const btn = e.currentTarget;
