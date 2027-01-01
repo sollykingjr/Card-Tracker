@@ -1161,6 +1161,26 @@ function wireForm() {
 
 // ── Digest View ───────────────────────────────────────────────────────────────
 let srSeller = { sel: new Set(), text: '' };   // seller filter for the open results page
+
+// ── Stars filter: All → Stars (everyone on the saved player list) → HOF ───────
+let srStarMode = '';          // '', 'stars' or 'hof'
+let srStarPlayers = null;     // [{ key, hof }] once loaded
+const SR_STAR_ALIASES = { 'ichiro suzuki': ['ichiro'], 'pete crow armstrong': ['pca'] };
+
+// " name " form for whole-word matching: accents, periods and apostrophes dropped, other punctuation spaced
+function srStarText(v) {
+  return ' ' + foldText(v).replace(/[.'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+}
+function srStarKeys(players) {
+  return players.flatMap(p => {
+    const name = srStarText(p.name).trim().replace(/ (jr|sr|ii|iii)$/, '');
+    return [name, ...(SR_STAR_ALIASES[name] || [])].map(n => ({ key: ` ${n} `, hof: p.tier === 'hof' }));
+  });
+}
+function srStarMatch(title, mode) {
+  const t = srStarText(title);
+  return (srStarPlayers || []).some(p => (mode !== 'hof' || p.hof) && t.includes(p.key));
+}
 async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
   srSeller = { sel: new Set(), text: '' };
   const root = document.getElementById('sr-root');
@@ -1172,6 +1192,7 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     || (sortOwner && sortOwner.listingType === 'AUCTION' ? 'ending' : 'newest');
   let filterText = (resume && resume.filterText) || '';
   let showAll = !!(resume && resume.showAll);
+  srStarMode = (resume && resume.starMode) || '';
 
   const initialListedLabel = sortMode === 'oldest' ? 'Listed ↑' : 'Listed ↓';
   const initialListedVal = sortMode === 'oldest' ? 'oldest' : 'newest';
@@ -1195,6 +1216,7 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
           <button class="sr-chip-btn ${listedIsOn ? '' : 'on'}" data-val="ending">Ending Soon</button>
         </div>
         <button class="sr-chip-btn" id="sr-show-all-btn">Show All</button>
+        <button class="sr-chip-btn" id="sr-star-btn">☆ Stars</button>
       </div>
       <div class="sr-digest-count" id="sr-digest-count">—</div>
       <div id="sr-digest-list"><div class="sr-loading">Loading...</div></div>
@@ -1207,7 +1229,7 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     showAllBtn.textContent = 'Unseen Only';
   }
   if (filterText) document.getElementById('sr-digest-search').value = filterText;
-  srTrackResume({ digestKey, label, searchId: searchIdFilter || null }, () => ({ showAll, filterText }));
+  srTrackResume({ digestKey, label, searchId: searchIdFilter || null }, () => ({ showAll, filterText, starMode: srStarMode }));
 
   const backToMain = async () => {
     await initSearchResults();
@@ -1221,6 +1243,34 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     updateDigestCount(allItems, showAll);
     renderDigestItems(allItems, sortMode, filterText, key, showAll);
   };
+
+  const loadStars = async () => {
+    if (srStarPlayers) return true;
+    try {
+      const res = await fetch(`${WORKER}/watch-players`);
+      if (!res.ok) throw new Error('load failed');
+      srStarPlayers = srStarKeys((await res.json()).players || []);
+      return true;
+    } catch (e) { return false; }
+  };
+  const drawStarBtn = () => {
+    const btn = document.getElementById('sr-star-btn');
+    if (!btn) return;
+    btn.classList.toggle('on', !!srStarMode);
+    btn.textContent = srStarMode === 'hof' ? '★ HOF' : srStarMode === 'stars' ? '★ Stars' : '☆ Stars';
+  };
+  document.getElementById('sr-star-btn').onclick = async () => {
+    const next = srStarMode === '' ? 'stars' : srStarMode === 'stars' ? 'hof' : '';
+    if (next && !(await loadStars())) {
+      const btn = document.getElementById('sr-star-btn');
+      if (btn) btn.textContent = 'Failed — try again';
+      return;
+    }
+    srStarMode = next;
+    drawStarBtn();
+    renderDigestItems(allItems, sortMode, filterText, key, showAll);
+  };
+  drawStarBtn();
 
   document.getElementById('sr-mark-seen-btn').onclick = async (e) => {
     const btn = e.currentTarget;
@@ -1357,6 +1407,8 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     const data = await res.json();
     allItems = data.items || [];
     if (searchIdFilter) allItems = allItems.filter(i => i.searchId === searchIdFilter);
+    // Reopened with the Stars filter on: load the list first, or drop the filter if it can't load
+    if (srStarMode && !(await loadStars())) { srStarMode = ''; drawStarBtn(); }
     updateDigestCount(allItems, showAll);
     renderDigestItems(allItems, sortMode, filterText, key, showAll);
     if (resume && resume.scrollY) srRestoreScroll(resume.scrollY);
@@ -1473,6 +1525,11 @@ function renderDigestItems(allItems, sortMode, filterText, key, showAll = false)
     items = items.filter(item => foldText(item.title).includes(foldText(filterText)));
   }
 
+  // Filter to the saved player list
+  if (srStarMode && srStarPlayers) {
+    items = items.filter(item => srStarMatch(item.title, srStarMode));
+  }
+
   // Sort
   if (sortMode === 'ending') {
     items.sort((a, b) => {
@@ -1491,6 +1548,7 @@ function renderDigestItems(allItems, sortMode, filterText, key, showAll = false)
   }
 
   if (items.length === 0) {
+    srRenderedItems = [];
     list.innerHTML = '<div class="sr-empty">No listings found.</div>';
     return;
   }

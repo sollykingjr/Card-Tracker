@@ -19,6 +19,7 @@ import { handleScanIndexVersion, handleScanIndexGet, handleScanIndexRebuild, han
 import { handleEbayPublish, handleEbayListingStatus, handleEbayFeePreview, handleEbayDiscard } from './worker/ebay-publish.js';
 import { handleListingStats, collectListingStats } from './worker/listing-stats.js';
 import { handleDrafts } from './worker/drafts.js';
+import { handleWatchPlayers } from './worker/watch-players.js';
 import { lotSaleInfo } from './worker/lots.js';
 import { handleLotPublish, handleLotFeePreview, handleLotImageUpload, handleLotImage } from './worker/lot-publish.js';
 import { handleEbayMyListings, handleEbayListingDetail, handleEbayListingUpdate, handleEbayListingEnd } from './worker/ebay-listings.js';
@@ -144,6 +145,7 @@ export default {
     if (path === '/save-title') return handleSaveTitle(request, env, cors);
     if (path === '/test-promotions') return handleTestPromotions(env, cors);
     if (path === '/daily-stats') return handleDailyStats(env, cors);  
+    if (path === '/watch-players' && request.method === 'GET') return handleWatchPlayers(env, cors);
     if (path === '/player-digest-json') return handlePlayerDigestJson(request, env, cors);
     if (path === '/prospect-watch-settings') return handleWatchSettings(request, env, cors);
     if (path === '/search-alerts' && request.method === 'GET') return handleSearchAlertsGet(env, cors);
