@@ -30,6 +30,7 @@ const SB = {
 
 // Team / Sport — unified include/exclude per item
   tagMode: 'include',
+  sellerMode: 'include',
   teams: [],    // { name, mode: 'include'|'exclude' }
   sports: [],   // { name, mode: 'include'|'exclude' }
 
@@ -49,11 +50,6 @@ const SB = {
 // Saved searches & filter panel state
   savedSearches: [],
   outputPlatform: 'ebay',
-  ebayOpen: false,
-  comcOpen: false,
-  yearOpen: false,
-  teamOpen: false,
-  platformOpen: false,
 };
 
 // =============================================================================
@@ -418,10 +414,10 @@ function sbRestoreState(s) {
   SB.comcExcludeQuality = s.comcExcludeQuality || false;
 }
 
-function sbSaveSearch() {
-  const name = prompt('Name this search:');
-  if (!name || !name.trim()) return;
-  SB.savedSearches.push({ name: name.trim(), state: sbSerializeState(), ts: Date.now() });
+async function sbSaveSearch() {
+  const name = await srAskName('Name this search');
+  if (!name) return;
+  SB.savedSearches.push({ name, state: sbSerializeState(), ts: Date.now() });
   sbSaveToKV();
   sbRender();
 }
@@ -437,351 +433,245 @@ function sbDeleteSearch(i) {
   sbRender();
 }
 
-function sbToggleSearchMenu(i) {
-  const menu = document.getElementById(`sb-smenu-${i}`);
-  if (!menu) return;
-  const isOpen = menu.style.display === 'block';
-  SB.savedSearches.forEach((_,j) => {
-    const m = document.getElementById(`sb-smenu-${j}`);
-    if (m) m.style.display = 'none';
-  });
-  if (!isOpen) menu.style.display = 'block';
-}
-
-function sbRenameSearch(i) {
-  const name = prompt('Rename search:', SB.savedSearches[i].name);
-  if (!name || !name.trim()) return;
-  SB.savedSearches[i].name = name.trim();
+async function sbRenameSearch(i) {
+  const name = await srAskName('Rename search', SB.savedSearches[i].name);
+  if (!name) return;
+  SB.savedSearches[i].name = name;
   sbSaveToKV();
   sbRender();
 }
 
 // =============================================================================
-// SECTION 7: RENDER (~423-600)
+// SECTION 7: RENDER — one row per setting, each opening a picker
 // =============================================================================
+
+const SB_SETS = ['Topps','Bowman','Chrome','Sapphire','Prizm','Optic','Mosaic','Select','Finest','Heritage','Stadium Club','Phoenix'];
+const SB_LISTING = {
+  ebay: [['all', 'All'], ['auction', 'Auction'], ['bin', 'Buy It Now']],
+  comc: [['all', 'All'], ['auction', 'Auction'], ['bin', 'Buy It Now'], ['soldout', 'All + Sold Out'], ['auctionsoldout', 'Auction + Sold Out']]
+};
+const SB_SORT = [['newest', 'Newest'], ['ending', 'Ending']];
+let sbSheetDraw = null; // redraws the open picker after a change
+
+function sbEsc(v) {
+  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function sbRow(label, value, none, onclick) {
+  return `<button type="button" class="sr-row" onclick="${onclick}"><span>${label}</span><span class="sr-row-val${value ? '' : ' quiet'}">${sbEsc(value || none)} ›</span></button>`;
+}
+function sbSummary(included, excluded) {
+  return [...included, ...excluded.map(v => '-' + v)].join(', ');
+}
+function sbYearSummary() {
+  const decade = d => SB_DECADES.find(x => x.val === d)?.label || d;
+  const range = SB.yearRangeInclude.from ? [`${SB.yearRangeInclude.from}–${SB.yearRangeInclude.to}`] : [];
+  return sbSummary([...[...SB.decadesInclude].map(decade), ...SB.yearsInclude, ...range], [...[...SB.decadesExclude].map(decade), ...SB.yearsExclude]);
+}
 
 function sbRender() {
   const el = document.getElementById('sb-root');
   if (!el) return;
-
-  const decMode = SB.decadeMode;
+  const ebay = SB.outputPlatform === 'ebay';
+  const picked = (obj, mode) => Object.entries(obj).filter(([, v]) => v === mode).map(([k]) => k);
+  const kwNames = mode => SB_KEYWORDS.filter(k => SB.kwState[k.id] === mode).map(k => k.label);
+  const tags = (arr, mode) => arr.filter(t => t.mode === mode).map(t => t.name);
+  const listing = ebay ? SB.ebayListingType : SB.comcListingType;
 
   el.innerHTML = `
     <div class="sb-sticky-reset">
       <button onclick="sbReset()">Reset All</button>
     </div>
-    <div class="sb-wrap">
-
-      <!-- Presets & Saved Searches -->
-      <div class="sb-section">
-        <div class="sb-section-title">Presets & Saved Searches</div>
-        ${['hitter', 'pitcher'].map(side => `
-        <div class="sb-presets-label">${side === 'hitter' ? 'Hitters' : 'Pitchers'}</div>
-        <div class="sb-presets">
-          <button class="sb-preset-btn" onclick="sbApplyPresetRange(5.0, 5.0, '${side}')">BS 5.0</button>
-          <button class="sb-preset-btn" onclick="sbApplyPresetRange(4.5, 4.99, '${side}')">BS 4.5–4.99</button>
-          <button class="sb-preset-btn" onclick="sbApplyPresetRange(4.0, 4.49, '${side}')">BS 4.0–4.49</button>
-        </div>`).join('')}
-        ${SB.savedSearches.length ? `
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
-            ${SB.savedSearches.map((s,i) => `
-              <div style="position:relative;display:inline-flex;align-items:center;gap:4px;background:var(--acc-bg);border-radius:20px;padding:4px 10px">
-                <button style="background:none;border:none;color:var(--acc);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;padding:0" onclick="sbLoadSearch(${i})">${s.name}</button>
-                <button style="background:none;border:none;color:var(--tx3);font-size:14px;cursor:pointer;padding:0 2px;line-height:1;font-family:inherit" onclick="sbToggleSearchMenu(${i})">⋯</button>
-                <div id="sb-smenu-${i}" style="display:none;position:absolute;top:100%;left:0;margin-top:4px;background:var(--surf);border:.5px solid var(--bdr);border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:20;min-width:120px;overflow:hidden">
-                  <button style="display:block;width:100%;text-align:left;padding:9px 14px;background:none;border:none;border-bottom:.5px solid var(--bdr);color:var(--tx);font-size:13px;cursor:pointer;font-family:inherit" onclick="sbLoadSearch(${i});sbToggleSearchMenu(${i})">Load</button>
-                  <button style="display:block;width:100%;text-align:left;padding:9px 14px;background:none;border:none;border-bottom:.5px solid var(--bdr);color:var(--tx);font-size:13px;cursor:pointer;font-family:inherit" onclick="sbRenameSearch(${i})">Rename</button>
-                  <button style="display:block;width:100%;text-align:left;padding:9px 14px;background:none;border:none;color:var(--dn);font-size:13px;cursor:pointer;font-family:inherit" onclick="sbDeleteSearch(${i})">Delete</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
+    <div class="sb-wrap sb-rowsform">
+      <div class="sr-rows-title">Start from</div>
+      <div class="sr-rows">
+        ${sbRow('Buy Score list', '', 'Add players', 'sbOpenPresets()')}
+        ${sbRow('Saved searches', SB.savedSearches.length ? String(SB.savedSearches.length) : '', 'None', 'sbOpenSaved()')}
       </div>
 
-      <!-- Player Pool -->
-      <div class="sb-section">
-        <div class="sb-section-title">Player Pool</div>
-        <div class="sb-typeahead">
-          <input id="sb-search" placeholder="Search or type player name, press Enter to add…"
-            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-            oninput="sbOnSearch(this.value)"
-            onkeydown="if(event.key==='Enter'){sbAddFromInput();}"
-            onblur="sbHideDD()">
-          <div class="sb-dropdown" id="sb-dd" style="display:none"></div>
-        </div>
-        <div class="sb-pool" id="sb-pool">
-          ${SB.players.length
-            ? SB.players.map((p,i) => `<span class="sb-chip">${p.name}<button class="sb-chip-x" onclick="sbRemovePlayer(${i})">×</button></span>`).join('')
-            : '<span class="sb-empty">No players added yet</span>'
-          }
-        </div>
+      <div class="sr-rows-title">Players</div>
+      <div class="sb-typeahead">
+        <input id="sb-search" placeholder="Search or type player name, press Enter to add…"
+          autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+          oninput="sbOnSearch(this.value)"
+          onkeydown="if(event.key==='Enter'){sbAddFromInput();}"
+          onblur="sbHideDD()">
+        <div class="sb-dropdown" id="sb-dd" style="display:none"></div>
+      </div>
+      <div class="sb-pool" id="sb-pool"></div>
+
+      <div class="sr-rows-title">Search terms</div>
+      <div class="sr-rows">
+        ${sbRow('Keywords', sbSummary([...kwNames('include'), ...SB.kwCustomInclude], [...kwNames('exclude'), ...SB.kwCustomExclude]), 'None', "sbOpenSection('Keywords', sbKeywordsHTML)")}
+        ${sbRow('Set', sbSummary([...picked(SB.setSelected, 'include'), ...SB.setCustomInclude], [...picked(SB.setSelected, 'exclude'), ...SB.setCustomExclude]), 'Any', "sbOpenSection('Set', sbSetHTML)")}
+        ${sbRow('Sport', sbSummary(tags(SB.sports, 'include'), tags(SB.sports, 'exclude')), 'Any', "sbOpenSection('Sport', sbSportHTML)")}
+        ${sbRow('Team', sbSummary(tags(SB.teams, 'include'), tags(SB.teams, 'exclude')), 'Any', "sbOpenSection('Team', sbTeamHTML)")}
+        ${sbRow('Year', sbYearSummary(), 'Any', "sbOpenSection('Year / Decade', sbYearHTML)")}
       </div>
 
-      <!-- Keywords -->
-      <div class="sb-section">
-        <div class="sb-section-title">Keywords</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <div class="sb-and-or">
-            <button class="${SB.kwMode==='include'?'on':''}" onclick="SB.kwMode='include';sbRender()">Include</button>
-            <button class="${SB.kwMode==='exclude'?'on':''}" onclick="SB.kwMode='exclude';sbRender()">Exclude</button>
-          </div>
-          <span style="font-size:10px;color:var(--tx3);margin-left:4px">then tap keywords</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <span class="sb-label">Logic:</span>
-          <div class="sb-and-or">
-            <button class="${SB.kwLogic==='OR'?'on':''}" onclick="sbSetLogic('OR')">OR</button>
-            <button class="${SB.kwLogic==='AND'?'on':''}" onclick="sbSetLogic('AND')">AND</button>
-          </div>
-        </div>
-        <div class="sb-kw-grid">
-          ${SB_KEYWORDS.map(k => {
-            const st = SB.kwState[k.id];
-            const cls = st === 'include' ? 'on' : st === 'exclude' ? 'excl' : '';
-            const note = k.comc === null ? ' ⓔ' : k.ebay === null ? ' ⓒ' : '';
-            return `<button class="sb-kw-btn ${cls}" onclick="sbToggleKw('${k.id}')">${k.label}${note}</button>`;
-          }).join('')}
-        </div>
-        <div class="sb-row">
-          <input class="sb-input" id="sb-kw-custom" placeholder="Custom keyword…" autocorrect="off" autocapitalize="off">
-          <button class="sb-preset-btn" onclick="sbAddCustomKw(SB.kwMode)">Add</button>
-        </div>
-        ${SB.kwCustomInclude.length || SB.kwCustomExclude.length ? `
-          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
-            ${SB.kwCustomInclude.map((k,i) => `<span class="sb-chip">${k}<button class="sb-chip-x" onclick="sbRemoveCustomKw('include',${i})">×</button></span>`).join('')}
-            ${SB.kwCustomExclude.map((k,i) => `<span class="sb-chip" style="background:#FCEBEB;color:var(--dn)">-${k}<button class="sb-chip-x" style="color:var(--dn)" onclick="sbRemoveCustomKw('exclude',${i})">×</button></span>`).join('')}
-          </div>
-        ` : ''}
+      <div class="sr-rows-title">Where</div>
+      <div class="sr-rows">
+        ${sbRow('Site', ebay ? 'eBay' : 'COMC', '', 'sbPickSite()')}
+        ${sbRow('Listing type', listing === 'all' ? '' : SB_LISTING[SB.outputPlatform].find(o => o[0] === listing)?.[1], 'All', 'sbPickListing()')}
+        ${ebay ? `
+          ${sbRow('Sort', SB_SORT.find(o => o[0] === SB.ebaySort)?.[1], '', 'sbPickSort()')}
+          <label class="sr-row fp-input"><span>Min price $</span><input type="number" min="0" placeholder="None" value="${sbEsc(SB.ebayPriceMin)}" onchange="SB.ebayPriceMin=this.value;sbUpdateOutput()"></label>
+          <label class="sr-row fp-input"><span>Max price $</span><input type="number" min="0" placeholder="None" value="${sbEsc(SB.ebayPriceMax)}" onchange="SB.ebayPriceMax=this.value;sbUpdateOutput()"></label>
+          ${sbRow('Sellers', sbSummary(SB.ebaySellers.filter(x => !x.exclude).map(x => x.name), SB.ebaySellers.filter(x => x.exclude).map(x => x.name)), 'Any', "sbOpenSection('Sellers', sbSellersHTML)")}
+          ${sbRow('US only', SB.ebayUSOnly ? 'On' : '', 'Off', "sbPickOnOff('US only', 'ebayUSOnly')")}
+        ` : sbRow('Exclude COMC quality', SB.comcExcludeQuality ? 'On' : '', 'Off', "sbPickOnOff('Exclude COMC quality (-COMC)', 'comcExcludeQuality')")}
       </div>
 
-      <!-- Set -->
-      <div class="sb-section">
-        <div class="sb-section-title">Set</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <div class="sb-and-or">
-            <button class="${SB.kwMode==='include'?'on':''}" onclick="SB.kwMode='include';sbRender()">Include</button>
-            <button class="${SB.kwMode==='exclude'?'on':''}" onclick="SB.kwMode='exclude';sbRender()">Exclude</button>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-          <span class="sb-label">Logic:</span>
-          <div class="sb-and-or">
-            <button class="${SB.setLogic==='OR'?'on':''}" onclick="SB.setLogic='OR';sbRender()">OR</button>
-            <button class="${SB.setLogic==='AND'?'on':''}" onclick="SB.setLogic='AND';sbRender()">AND</button>
-          </div>
-        </div>
-        <div class="sb-kw-grid">
-          ${['Topps','Bowman','Chrome','Sapphire','Prizm','Optic','Mosaic','Select','Finest','Heritage','Stadium Club','Phoenix'].map(s => {
-            const st = SB.setSelected[s];
-            const cls = st === 'include' ? 'on' : st === 'exclude' ? 'excl' : '';
-            return `<button class="sb-kw-btn ${cls}" onclick="sbToggleSet('${s}')">${s}</button>`;
-          }).join('')}
-        </div>
-        <div class="sb-row" style="margin-top:8px">
-          <input class="sb-input" id="sb-set-custom" placeholder="Custom set…" autocorrect="off" autocapitalize="words">
-          <button class="sb-preset-btn" onclick="sbAddCustomSet()">Add</button>
-        </div>
-        ${SB.setCustomInclude.length || SB.setCustomExclude.length ? `
-          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
-            ${SB.setCustomInclude.map((s,i) => `<span class="sb-chip">${s}<button class="sb-chip-x" onclick="sbRemoveCustomSet('include',${i})">×</button></span>`).join('')}
-            ${SB.setCustomExclude.map((s,i) => `<span class="sb-chip" style="background:#FCEBEB;color:var(--dn)">-${s}<button class="sb-chip-x" style="color:var(--dn)" onclick="sbRemoveCustomSet('exclude',${i})">×</button></span>`).join('')}
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- Sport & Team -->
-      <div class="sb-section">
-        <button class="sb-collapse-btn" onclick="SB.teamOpen=!SB.teamOpen;sbRender()">
-          <span>Sport & Team</span><span>${SB.teamOpen?'▲':'▼'}</span>
-        </button>
-        <div style="${SB.teamOpen?'margin-top:10px':'display:none'}">
-        <div class="sb-and-or" style="margin-bottom:10px">
-          <button class="${SB.tagMode==='include'?'on':''}" onclick="SB.tagMode='include';sbRender()">Include</button>
-          <button class="${SB.tagMode==='exclude'?'on':''}" onclick="SB.tagMode='exclude';sbRender()">Exclude</button>
-        </div>
-        ${sbRenderTagSection('sport', 'Sport', SB.sports, SB_SPORT_OPTIONS)}
-        ${sbRenderTagSection('team', 'Team', SB.teams, SB_TEAM_OPTIONS)}
-        </div>
-      </div>
-
-      <!-- Year / Decade -->
-      <div class="sb-section">
-        <button class="sb-collapse-btn" onclick="SB.yearOpen=!SB.yearOpen;sbRender()">
-          <span>Year / Decade</span><span>${SB.yearOpen?'▲':'▼'}</span>
-        </button>
-        <div style="${SB.yearOpen?'margin-top:10px':'display:none'}">
-        <div class="sb-and-or" style="margin-bottom:10px">
-          <button class="${decMode==='include'?'on':''}" onclick="SB.decadeMode='include';sbRender()">Include</button>
-          <button class="${decMode==='exclude'?'on':''}" onclick="SB.decadeMode='exclude';sbRender()">Exclude</button>
-        </div>
-        <div class="sb-year-chips">
-          ${SB_DECADES.map(d => {
-            const active = decMode === 'include' ? SB.decadesInclude.has(d.val) : SB.decadesExclude.has(d.val);
-            return `<button class="sb-year-chip ${active?'on':''}" onclick="sbToggleDecade('${d.val}')">${d.label}</button>`;
-          }).join('')}
-        </div>
-        <div class="sb-row" style="margin-top:8px">
-          <input class="sb-input" id="sb-yr-inp" placeholder="Years e.g. 2021,2022" style="flex:1" autocorrect="off">
-          <button class="sb-preset-btn" onclick="sbAddYears()">Add</button>
-        </div>
-        <div class="sb-year-chips" style="margin-top:4px">
-          ${[...SB.yearsInclude].map(y=>`<span class="sb-chip" style="font-size:11px">${y}<button class="sb-chip-x" onclick="SB.yearsInclude.delete('${y}');sbRender()">×</button></span>`).join('')}
-          ${[...SB.yearsExclude].map(y=>`<span class="sb-chip" style="font-size:11px;background:#FCEBEB;color:var(--dn)">-${y}<button class="sb-chip-x" style="color:var(--dn)" onclick="SB.yearsExclude.delete('${y}');sbRender()">×</button></span>`).join('')}
-        </div>
-        <div class="sb-row" style="margin-top:6px">
-          <span class="sb-label">Range</span>
-          <input class="sb-input" id="sb-yr-from" placeholder="From" style="width:70px;flex:none" value="${SB.yearRangeInclude.from}" autocorrect="off">
-          <span class="sb-label">–</span>
-          <input class="sb-input" id="sb-yr-to" placeholder="To" style="width:70px;flex:none" value="${SB.yearRangeInclude.to}" autocorrect="off">
-          <button class="sb-preset-btn" onclick="sbSetRange()">Set</button>
-          ${SB.yearRangeInclude.from ? `<button class="sb-preset-btn" style="color:var(--tx3)" onclick="SB.yearRangeInclude={from:'',to:''};sbRender()">Clear</button>` : ''}
-        </div>
-        </div>
-      </div>
-
-      <!-- Platform Filters -->
-      <div class="sb-section">
-        <button class="sb-collapse-btn" onclick="SB.platformOpen=!SB.platformOpen;sbRender()">
-          <span>Platform Filters</span><span>${SB.platformOpen?'▲':'▼'}</span>
-        </button>
-        <div style="${SB.platformOpen?'margin-top:10px':'display:none'}">
-        <div class="sb-and-or" style="margin-bottom:12px">
-          <button class="${SB.ebayOpen?'on':''}" onclick="SB.ebayOpen=!SB.ebayOpen;sbRender()">eBay Filters</button>
-          <button class="${SB.comcOpen?'on':''}" onclick="SB.comcOpen=!SB.comcOpen;sbRender()">COMC Filters</button>
-        </div>
-        <div style="${SB.ebayOpen?'':'display:none'}">
-        ${SB.ebayOpen ? `
-          <div style="margin-top:10px">
-            <div class="sb-row">
-              <span class="sb-label">Listing</span>
-              <select class="sb-select" onchange="SB.ebayListingType=this.value;sbUpdateOutput()">
-                <option value="all" ${SB.ebayListingType==='all'?'selected':''}>All</option>
-                <option value="auction" ${SB.ebayListingType==='auction'?'selected':''}>Auction</option>
-                <option value="bin" ${SB.ebayListingType==='bin'?'selected':''}>Buy It Now</option>
-              </select>
-              <span class="sb-label">Sort</span>
-              <select class="sb-select" onchange="SB.ebaySort=this.value;sbUpdateOutput()">
-                <option value="newest" ${SB.ebaySort==='newest'?'selected':''}>Newest</option>
-                <option value="ending" ${SB.ebaySort==='ending'?'selected':''}>Ending</option>
-              </select>
-            </div>
-            <div class="sb-toggle-row">
-              <span class="sb-toggle-label">US Only</span>
-              <label class="sb-toggle"><input type="checkbox" ${SB.ebayUSOnly?'checked':''} onchange="SB.ebayUSOnly=this.checked;sbUpdateOutput()"><span class="sb-toggle-slider"></span></label>
-            </div>
-            <div class="sb-row" style="margin-top:8px">
-              <span class="sb-label">Price</span>
-              <input class="sb-input" placeholder="Min $" style="width:70px;flex:none" type="number" value="${SB.ebayPriceMin}" onchange="SB.ebayPriceMin=this.value;sbUpdateOutput()">
-              <span class="sb-label">–</span>
-              <input class="sb-input" placeholder="Max $" style="width:70px;flex:none" type="number" value="${SB.ebayPriceMax}" onchange="SB.ebayPriceMax=this.value;sbUpdateOutput()">
-            </div>
-            <div class="sb-section-title" style="margin-top:10px">Sellers</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-              ${SB.ebaySellers.map((s,i)=>`
-                <span class="sb-seller-chip" style="${s.exclude?'background:#FCEBEB;color:var(--dn)':''}">
-                  ${s.exclude?'excl: ':''}${s.name}
-                  <button class="sb-seller-x" onclick="sbRemoveSeller(${i})">×</button>
-                </span>
-              `).join('')}
-            </div>
-            <div class="sb-row">
-              <select class="sb-select" id="sb-seller-fav">
-                <option value="">Favorites…</option>
-                ${SB.ebayFavSellers.map(s=>`<option value="${s}">${s}</option>`).join('')}
-              </select>
-              <select class="sb-select" id="sb-seller-mode" style="width:90px;flex:none">
-                <option value="include">Include</option>
-                <option value="exclude">Exclude</option>
-              </select>
-              <button class="sb-preset-btn" onclick="sbAddSellerFromFav()">Add</button>
-            </div>
-            <div class="sb-row" style="margin-top:4px">
-              <input class="sb-input" id="sb-seller-custom" placeholder="Custom seller…" autocorrect="off" autocapitalize="off">
-              <select class="sb-select" id="sb-seller-cmode" style="width:90px;flex:none">
-                <option value="include">Include</option>
-                <option value="exclude">Exclude</option>
-              </select>
-              <button class="sb-preset-btn" onclick="sbAddSellerCustom()">Add</button>
-            </div>
-            <div class="sb-row" style="margin-top:4px">
-              <button class="sb-preset-btn" style="font-size:11px;color:var(--tx3)" onclick="sbSaveFavSeller()">⭐ Save as favorite</button>
-            </div>
-          </div>
-        ` : ''}
-      </div>
-
-      <div style="${SB.comcOpen?'margin-top:12px':'display:none'}">
-            <div class="sb-row">
-              <span class="sb-label">Listing</span>
-              <select class="sb-select" onchange="SB.comcListingType=this.value;sbUpdateOutput()">
-                <option value="all" ${SB.comcListingType==='all'?'selected':''}>All</option>
-                <option value="auction" ${SB.comcListingType==='auction'?'selected':''}>Auction</option>
-                <option value="bin" ${SB.comcListingType==='bin'?'selected':''}>Buy It Now</option>
-                <option value="soldout" ${SB.comcListingType==='soldout'?'selected':''}>All + Sold Out</option>
-                <option value="auctionsoldout" ${SB.comcListingType==='auctionsoldout'?'selected':''}>Auction + Sold Out</option>
-              </select>
-            </div>
-            <div class="sb-toggle-row" style="margin-top:8px">
-              <span class="sb-toggle-label">Exclude COMC Quality (-COMC)</span>
-              <label class="sb-toggle"><input type="checkbox" ${SB.comcExcludeQuality?'checked':''} onchange="SB.comcExcludeQuality=this.checked;sbUpdateOutput()"><span class="sb-toggle-slider"></span></label>
-            </div>
-          </div>
-       </div>
-       </div>
-      </div>
-
-      <!-- Output -->
-      <div class="sb-output">
-        <div class="sb-and-or" style="margin-bottom:10px">
-          <button class="${SB.outputPlatform==='ebay'?'on':''}" onclick="SB.outputPlatform='ebay';sbRender()">eBay</button>
-          <button class="${SB.outputPlatform==='comc'?'on':''}" onclick="SB.outputPlatform='comc';sbRender()">COMC</button>
-        </div>
+      <div class="sb-output" style="margin-top:14px">
         <div class="sb-output-string" id="sb-out-str">—</div>
         <div class="sb-output-btns">
           <button class="sb-out-btn sb-copy" onclick="sbCopy(SB.outputPlatform)">Copy String</button>
-          <button class="sb-out-btn ${SB.outputPlatform==='ebay'?'sb-open-ebay':'sb-open-comc'}" onclick="sbOpen(SB.outputPlatform)">Open in ${SB.outputPlatform==='ebay'?'eBay':'COMC'}</button>
+          <button class="sb-out-btn ${ebay ? 'sb-open-ebay' : 'sb-open-comc'}" onclick="sbOpen(SB.outputPlatform)">Open in ${ebay ? 'eBay' : 'COMC'}</button>
         </div>
       </div>
-      <button class="sb-preset-btn" style="width:100%;margin-bottom:20px;background:var(--acc-bg);color:var(--acc);border-color:var(--acc)" onclick="sbSaveSearch()">💾 Save This Search</button>
-
+      <button class="sb-save-btn" onclick="sbSaveSearch()">Save This Search</button>
     </div>
   `;
 
+  sbUpdatePool();
   sbUpdateOutput();
+  if (sbSheetDraw) sbSheetDraw();
 }
 
-// =============================================================================
-// SECTION 8: TAG SECTION HELPER (~603-640)
-// =============================================================================
+// ── Pickers ──
+function sbOpenSection(title, html) {
+  const { sheet, close } = fpSheet(title, () => { sbSheetDraw = null; });
+  const body = document.createElement('div');
+  body.className = 'sb-sheet';
+  sheet.append(body, fpButton('Done', false, 'sr-save-btn sr-sheet-done', close));
+  sbSheetDraw = () => {
+    // Keep anything typed but not yet added
+    const typed = [...body.querySelectorAll('input[id]')].map(i => [i.id, i.value]);
+    body.innerHTML = html();
+    for (const [id, v] of typed) { const i = document.getElementById(id); if (i && v && !i.value) i.value = v; }
+  };
+  sbSheetDraw();
+}
+function sbPickOne(title, options, current, onPick) {
+  const { sheet, close } = fpSheet(title);
+  const box = document.createElement('div');
+  box.className = 'sr-opts';
+  for (const [value, text] of options) box.appendChild(fpButton(text, value === current, 'sr-opt', () => { close(); onPick(value); }));
+  sheet.appendChild(box);
+}
+function sbPickSite() {
+  sbPickOne('Site', [['ebay', 'eBay'], ['comc', 'COMC']], SB.outputPlatform, v => { SB.outputPlatform = v; sbRender(); });
+}
+function sbPickListing() {
+  const key = SB.outputPlatform === 'ebay' ? 'ebayListingType' : 'comcListingType';
+  sbPickOne('Listing type', SB_LISTING[SB.outputPlatform], SB[key], v => { SB[key] = v; sbRender(); });
+}
+function sbPickSort() {
+  sbPickOne('Sort', SB_SORT, SB.ebaySort, v => { SB.ebaySort = v; sbRender(); });
+}
+function sbPickOnOff(title, key) {
+  sbPickOne(title, [['1', 'On'], ['', 'Off']], SB[key] ? '1' : '', v => { SB[key] = !!v; sbRender(); });
+}
+function sbOpenPresets() {
+  const ranges = [['5.0', 5.0, 5.0], ['4.5–4.99', 4.5, 4.99], ['4.0–4.49', 4.0, 4.49]];
+  const options = [];
+  for (const side of ['hitter', 'pitcher']) {
+    for (const [label, min, max] of ranges) options.push([`${min}|${max}|${side}`, `${side === 'hitter' ? 'Hitters' : 'Pitchers'} · BS ${label}`]);
+  }
+  sbPickOne('Buy Score list', options, null, v => {
+    const [min, max, side] = v.split('|');
+    sbApplyPresetRange(+min, +max, side);
+  });
+}
+function sbOpenSaved() {
+  sbOpenSection('Saved searches', () => SB.savedSearches.length ? SB.savedSearches.map((x, i) => `
+    <div class="sb-saved">
+      <button type="button" class="sr-opt" onclick="fpCloseCurrent();sbLoadSearch(${i})">${sbEsc(x.name)}</button>
+      <button type="button" onclick="sbRenameSearch(${i})">Rename</button>
+      <button type="button" class="del" onclick="sbDeleteSearch(${i})">Delete</button>
+    </div>`).join('') : '<div class="sb-empty">No saved searches yet</div>');
+}
 
-function sbRenderTagSection(id, label, arr, options) {
-  return `
-    <div style="margin-bottom:12px">
-      <div class="sb-section-title" style="margin-bottom:6px">${label}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
-        ${arr.map((v,i) => `
-          <span class="sb-seller-chip" style="${v.mode==='exclude'?'background:#FCEBEB;color:var(--dn)':'background:var(--acc-bg);color:var(--acc)'}">
-            ${v.mode==='exclude'?'-':''}${v.name}
-            <button class="sb-seller-x" style="${v.mode==='exclude'?'color:var(--dn)':'color:var(--acc)'}" onclick="sbRemoveTag('${id}',${i})">×</button>
-          </span>
-        `).join('')}
-      </div>
-      <div class="sb-row">
-        <select class="sb-select" id="sb-sel-${id}">
-          <option value="">Select…</option>
-          ${options.map(o=>`<option value="${o}">${o}</option>`).join('')}
-        </select>
-        <button class="sb-preset-btn" onclick="sbAddTag('${id}')">Add</button>
-      </div>
-      <div class="sb-row" style="margin-top:4px">
-        <input class="sb-input" id="sb-inp-${id}" placeholder="Or type manually…" autocorrect="off" autocapitalize="words">
-        <button class="sb-preset-btn" onclick="sbAddTag('${id}','manual')">Add</button>
-      </div>
+// ── Picker contents ──
+function sbModeHTML(current, setter) {
+  return `<div class="sb-seg">${['include', 'exclude'].map(m =>
+    `<button type="button" class="${current === m ? 'on' : ''}" onclick="${setter}='${m}';sbRender()">${m === 'include' ? 'Include' : 'Exclude'}</button>`).join('')}</div>`;
+}
+function sbLogicHTML(key) {
+  return `<div class="sb-seg">${['OR', 'AND'].map(v =>
+    `<button type="button" class="${SB[key] === v ? 'on' : ''}" onclick="SB.${key}='${v}';sbRender()">${v === 'OR' ? 'Match any (OR)' : 'Match all (AND)'}</button>`).join('')}</div>`;
+}
+function sbGridBtn(label, state, onclick) {
+  const cls = state === 'include' ? ' on' : state === 'exclude' ? ' excl' : '';
+  return `<button type="button" class="sr-opt${cls}" onclick="${onclick}">${state === 'exclude' ? '− ' : ''}${label}</button>`;
+}
+function sbChipsHTML(incl, excl, removeFn) {
+  return `<div class="sb-picked">
+    ${incl.map((v, i) => `<button type="button" class="sb-chip" onclick="${removeFn}('include',${i})">${sbEsc(v)} ×</button>`).join('')}
+    ${excl.map((v, i) => `<button type="button" class="sb-chip excl" onclick="${removeFn}('exclude',${i})">-${sbEsc(v)} ×</button>`).join('')}
+  </div>`;
+}
+function sbAddRow(id, placeholder, onclick) {
+  return `<div class="sb-row"><input class="sr-input" id="${id}" placeholder="${placeholder}" autocorrect="off" autocapitalize="off"
+    onkeydown="if(event.key==='Enter'){${onclick}}"><button type="button" class="sb-add" onclick="${onclick}">Add</button></div>`;
+}
+function sbKeywordsHTML() {
+  return sbModeHTML(SB.kwMode, 'SB.kwMode') + sbLogicHTML('kwLogic')
+    + `<div class="sb-grid">${SB_KEYWORDS.map(k => sbGridBtn(k.label, SB.kwState[k.id], `sbToggleKw('${k.id}')`)).join('')}</div>`
+    + sbAddRow('sb-kw-custom', 'Custom keyword…', 'sbAddCustomKw(SB.kwMode)')
+    + sbChipsHTML(SB.kwCustomInclude, SB.kwCustomExclude, 'sbRemoveCustomKw');
+}
+function sbSetHTML() {
+  return sbModeHTML(SB.kwMode, 'SB.kwMode') + sbLogicHTML('setLogic')
+    + `<div class="sb-grid">${SB_SETS.map(n => sbGridBtn(n, SB.setSelected[n], `sbToggleSet('${n}')`)).join('')}</div>`
+    + sbAddRow('sb-set-custom', 'Custom set…', 'sbAddCustomSet()')
+    + sbChipsHTML(SB.setCustomInclude, SB.setCustomExclude, 'sbRemoveCustomSet');
+}
+function sbTagChipsHTML(type, arr) {
+  return `<div class="sb-picked">${arr.map((v, i) =>
+    `<button type="button" class="sb-chip${v.mode === 'exclude' ? ' excl' : ''}" onclick="sbRemoveTag('${type}',${i})">${v.mode === 'exclude' ? '-' : ''}${sbEsc(v.name)} ×</button>`).join('')}</div>`;
+}
+function sbSportHTML() {
+  return sbModeHTML(SB.tagMode, 'SB.tagMode')
+    + `<div class="sb-grid">${SB_SPORT_OPTIONS.map(n => sbGridBtn(n, SB.sports.find(x => x.name === n)?.mode, `sbToggleSport('${n}')`)).join('')}</div>`
+    + sbAddRow('sb-inp-sport', 'Other sport…', "sbAddTag('sport','manual')")
+    + sbTagChipsHTML('sport', SB.sports.filter(x => !SB_SPORT_OPTIONS.includes(x.name)).length ? SB.sports : []);
+}
+function sbTeamHTML() {
+  return sbModeHTML(SB.tagMode, 'SB.tagMode')
+    + `<select class="sr-input" id="sb-sel-team" onchange="sbAddTag('team')"><option value="">Pick a team…</option>${SB_TEAM_OPTIONS.map(o => `<option value="${o}">${o}</option>`).join('')}</select>`
+    + sbAddRow('sb-inp-team', 'Or type manually…', "sbAddTag('team','manual')")
+    + sbTagChipsHTML('team', SB.teams);
+}
+function sbYearHTML() {
+  const chosen = SB.decadeMode === 'include' ? SB.decadesInclude : SB.decadesExclude;
+  const other = SB.decadeMode === 'include' ? SB.decadesExclude : SB.decadesInclude;
+  const chips = (set, excl) => [...set].map(y =>
+    `<button type="button" class="sb-chip${excl ? ' excl' : ''}" onclick="SB.${excl ? 'yearsExclude' : 'yearsInclude'}.delete('${sbEsc(y)}');sbRender()">${excl ? '-' : ''}${sbEsc(y)} ×</button>`).join('');
+  return sbModeHTML(SB.decadeMode, 'SB.decadeMode')
+    + `<div class="sb-grid">${SB_DECADES.map(d => sbGridBtn(d.label,
+        chosen.has(d.val) ? SB.decadeMode : other.has(d.val) ? (SB.decadeMode === 'include' ? 'exclude' : 'include') : null,
+        `sbToggleDecade('${d.val}')`)).join('')}</div>`
+    + sbAddRow('sb-yr-inp', 'Years e.g. 2021,2022', 'sbAddYears()')
+    + `<div class="sb-picked">${chips(SB.yearsInclude, false)}${chips(SB.yearsExclude, true)}</div>
+    <div class="sb-row">
+      <input class="sr-input" id="sb-yr-from" placeholder="From year" inputmode="numeric" value="${sbEsc(SB.yearRangeInclude.from)}">
+      <input class="sr-input" id="sb-yr-to" placeholder="To year" inputmode="numeric" value="${sbEsc(SB.yearRangeInclude.to)}">
+      <button type="button" class="sb-add" onclick="sbSetRange()">Set</button>
     </div>
-  `;
+    ${SB.yearRangeInclude.from ? `<button type="button" class="sb-add" onclick="SB.yearRangeInclude={from:'',to:''};['sb-yr-from','sb-yr-to'].forEach(i=>document.getElementById(i).value='');sbRender()">Clear range</button>` : ''}`;
+}
+function sbSellersHTML() {
+  const names = [...new Set([...SB.ebayFavSellers, ...SB.ebaySellers.map(x => x.name)])];
+  return sbModeHTML(SB.sellerMode, 'SB.sellerMode')
+    + `<div class="sb-grid one">${names.map(n => {
+        const x = SB.ebaySellers.find(y => y.name === n);
+        return sbGridBtn(sbEsc(n), x ? (x.exclude ? 'exclude' : 'include') : null, `sbToggleSeller(${names.indexOf(n)})`);
+      }).join('')}</div>`
+    + sbAddRow('sb-seller-custom', 'Another seller…', 'sbAddSellerCustom()')
+    + `<button type="button" class="sb-add" onclick="sbSaveFavSeller()">⭐ Save typed seller as favorite</button>`;
 }
 
+// =============================================================================
 // =============================================================================
 // SECTION 9: PLAYER POOL HANDLERS (~643-690)
 // =============================================================================
@@ -943,6 +833,14 @@ function sbAddTag(type, manual) {
   sbRender();
 }
 
+function sbToggleSport(name) {
+  const at = SB.sports.findIndex(x => x.name === name);
+  if (at >= 0 && SB.sports[at].mode === SB.tagMode) SB.sports.splice(at, 1);
+  else if (at >= 0) SB.sports[at].mode = SB.tagMode;
+  else SB.sports.push({ name, mode: SB.tagMode });
+  sbRender();
+}
+
 function sbRemoveTag(type, i) {
   if (type === 'sport') SB.sports.splice(i, 1);
   else SB.teams.splice(i, 1);
@@ -985,22 +883,20 @@ function sbSetRange() {
 
 function sbRemoveSeller(i) { SB.ebaySellers.splice(i, 1); sbRender(); }
 
-function sbAddSellerFromFav() {
-  const sel  = document.getElementById('sb-seller-fav');
-  const mode = document.getElementById('sb-seller-mode');
-  if (!sel || !sel.value) return;
-  const exclude = mode && mode.value === 'exclude';
-  if (!SB.ebaySellers.find(s => s.name === sel.value)) SB.ebaySellers.push({ name: sel.value, exclude });
+function sbToggleSeller(i) {
+  const names = [...new Set([...SB.ebayFavSellers, ...SB.ebaySellers.map(x => x.name)])];
+  const name = names[i];
+  const at = SB.ebaySellers.findIndex(x => x.name === name);
+  if (at >= 0) SB.ebaySellers.splice(at, 1);
+  else SB.ebaySellers.push({ name, exclude: SB.sellerMode === 'exclude' });
   sbRender();
 }
 
 function sbAddSellerCustom() {
-  const inp  = document.getElementById('sb-seller-custom');
-  const mode = document.getElementById('sb-seller-cmode');
+  const inp = document.getElementById('sb-seller-custom');
   if (!inp || !inp.value.trim()) return;
-  const exclude = mode && mode.value === 'exclude';
   const name = inp.value.trim();
-  if (!SB.ebaySellers.find(s => s.name === name)) SB.ebaySellers.push({ name, exclude });
+  if (!SB.ebaySellers.find(s => s.name === name)) SB.ebaySellers.push({ name, exclude: SB.sellerMode === 'exclude' });
   inp.value = '';
   sbRender();
 }
@@ -1079,11 +975,6 @@ function sbReset() {
   SB.ebaySellers      = [];
   SB.comcListingType  = 'all';
   SB.comcExcludeQuality = false;
-  SB.ebayOpen         = false;
-  SB.comcOpen         = false;
-  SB.yearOpen         = false;
-  SB.teamOpen         = false;
-  SB.platformOpen     = false;
   _sbAllPlayers       = null;
   sbRender();
 }

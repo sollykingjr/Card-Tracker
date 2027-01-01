@@ -2073,3 +2073,33 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .sr-sheet-body .sr-form-row, .sr-sheet-body .sr-seller-row { flex-wrap: wrap; }
 .sr-sheet-body .sr-seller-row .sr-input { height: 44px; }
 .sr-bar-wide { grid-column: 1 / -1; }
+
+/* Search Builder: rows and picker contents */
+.sb-rowsform { max-width: 640px; margin: 0 auto; }
+.sb-rowsform .sb-pool { min-height: 0; }
+.sb-save-btn {
+  width: 100%; height: 44px; margin: 12px 0 20px; border: 1px solid var(--acc-bdr); border-radius: 12px;
+  background: var(--acc-bg); color: var(--acc); font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.sb-seg { display: flex; gap: 6px; margin-bottom: 10px; }
+.sb-seg button {
+  flex: 1; min-height: 40px; border: 1px solid var(--bdr2); border-radius: 10px; background: var(--surf2);
+  color: var(--tx2); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.sb-seg button.on { background: var(--acc-bg); color: var(--acc); border-color: var(--acc-bdr); }
+.sb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.sb-grid.one { grid-template-columns: 1fr; }
+.sr-opt.excl { color: var(--dn); border-color: var(--dn); }
+.sb-sheet .sb-row .sr-input { flex: 1; min-width: 0; margin: 0; }
+.sb-sheet select.sr-input { height: 44px; }
+.sb-add {
+  min-height: 42px; padding: 0 16px; border: 1px solid var(--bdr2); border-radius: 10px; background: var(--surf2);
+  color: var(--tx); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.sb-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sb-picked .sb-chip { min-height: 36px; font-family: inherit; cursor: pointer; }
+.sb-chip.excl { color: var(--dn); border-color: var(--dn); background: transparent; }
+.sb-saved { display: flex; gap: 6px; margin-bottom: 8px; }
+.sb-saved .sr-opt { flex: 1; min-width: 0; width: auto; }
+.sb-saved button:not(.sr-opt) { border: 0; background: transparent; color: var(--tx2); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sb-saved button.del { color: var(--dn); }
