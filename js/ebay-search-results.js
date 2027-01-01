@@ -256,6 +256,7 @@ async function initSearchResults() {
               <button class="sr-chip-btn" data-val="hof">HOF</button>
             </div>
           </div>
+          <div id="sr-kw-filter-wrap" style="display:none">
           <div class="sr-form-section">Include Keywords</div>
           <div class="sr-and-or" id="sr-include-logic">
             <button class="sr-chip-btn on" data-val="OR">OR</button>
@@ -264,6 +265,7 @@ async function initSearchResults() {
           <input class="sr-input" id="sr-include-keywords" placeholder="e.g. topps,bowman">
           <div class="sr-form-section">Exclude Keywords</div>
           <input class="sr-input" id="sr-exclude-keywords" placeholder="e.g. relic,auto,rookie">
+          </div>
           <div class="sr-form-btns">
             <button class="sr-cancel-btn" id="sr-cancel-btn">Cancel</button>
             <button class="sr-save-btn" id="sr-save-btn">Save</button>
@@ -950,6 +952,7 @@ function openSearchForm(search, presetGroupId) {
     document.getElementById('sr-max-price').value = search.maxPrice || '';
     document.getElementById('sr-include-keywords').value = search.includeKeywords || '';
     document.getElementById('sr-exclude-keywords').value = search.excludeKeywords || '';
+    srShowKeywordFilters();
     document.getElementById('sr-daily-digest').checked = search.dailyDigest || false;
     document.getElementById('sr-show-on-home').checked = search.showOnHome || false;
     sel.value = currentGroup ? currentGroup.id : '';
@@ -1069,6 +1072,7 @@ function clearSearchForm() {
   document.getElementById('sr-max-price').value = '';
   document.getElementById('sr-include-keywords').value = '';
   document.getElementById('sr-exclude-keywords').value = '';
+  srShowKeywordFilters();
   document.getElementById('sr-daily-digest').checked = false;
   document.getElementById('sr-show-on-home').checked = false;
   document.getElementById('sr-group-select').value = '';
@@ -1218,6 +1222,10 @@ function srFormStarsApply() {
 }
 function srPlayerValue() {
   return srFormStarsApply() ? getChipVal('sr-player-chips') : '';
+}
+function srShowKeywordFilters() {
+  const used = ['sr-include-keywords', 'sr-exclude-keywords'].some(id => document.getElementById(id).value.trim());
+  document.getElementById('sr-kw-filter-wrap').style.display = used ? '' : 'none';
 }
 function srShowPlayerRow() {
   document.getElementById('sr-player-wrap').style.display = srFormStarsApply() ? '' : 'none';
