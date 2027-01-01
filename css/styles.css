@@ -2134,3 +2134,28 @@ button.ct-grow { cursor: pointer; }
 
 /* No grade row (sold cards): keep the search and copy buttons apart */
 #ct-grade:empty + #ct-tcg + .ct-btns { border-top: 1px solid var(--bdr2); padding-top: 14px; margin-top: 14px !important; }
+
+/* ── Home ─────────────────────────────────────────────────────────────────── */
+.home-wrap { max-width: 880px; margin: 0 auto; padding: 16px 16px 90px; }
+.home-wrap .si input { height: 60px; font-size: 18px; padding-left: 18px; }
+.home-wrap .si > button { top: 16px; }
+.home-wrap .qs-dropdown { top: 64px; }
+.home-notes-wrap:not(:has(button)) { display: none; }
+.home-label { margin: 22px 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tx3); }
+.home-notes { border: 1px solid var(--bdr2); border-radius: 6px; background: var(--surf); overflow: hidden; }
+.home-notes .intake-banner { min-height: 48px; margin: 0; border: 0; border-radius: 0; background: transparent; font-size: 14px; }
+.home-notes .intake-banner + .intake-banner, .home-notes > div:has(button) ~ div > .intake-banner:first-child { border-top: 1px solid var(--bdr); }
+.home-notes .intake-banner-go { font-size: 0; }
+.home-notes .intake-banner-go::after { content: '›'; font-size: 16px; }
+.home-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
+.home-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 104px; border: 1px solid var(--bdr2); border-radius: 6px; background: var(--surf); color: var(--tx); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.home-tile:active { background: var(--acc-bg); }
+.home-tile svg { width: 30px; height: 30px; fill: none; stroke: var(--acc); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 768px) {
+  .home-tiles { grid-template-columns: repeat(4, 1fr); }
+  .home-tile { height: 130px; }
+}
+@media (max-width: 767px) {
+  body.on-home { padding-top: 0; }
+  body.on-home .top-tabs { display: none; }
+}

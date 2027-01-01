@@ -231,7 +231,7 @@ async function initSearchResults() {
               <span class="sr-toggle-slider"></span>
             </label>
           </div>
-          <div class="sr-form-row">
+          <div class="sr-form-row" style="display:none">
             <div class="sr-form-label">Show on Home Page</div>
             <label class="sr-toggle">
               <input type="checkbox" id="sr-show-on-home">
@@ -1143,8 +1143,7 @@ function srBuildFormRows() {
         visible: () => !shown($('sr-notify-row')) || $('sr-notify').checked,
         value: () => $('sr-keywords').value.trim() || 'None' },
       // Daily digest only applies to standalone searches
-      toggle('Daily digest', 'sr-daily-digest', [$('sr-daily-digest-row')], { visible: () => !$('sr-group-select').value }),
-      toggle('Show on home page', 'sr-show-on-home', [rowOf('sr-show-on-home')])
+      toggle('Daily digest', 'sr-daily-digest', [$('sr-daily-digest-row')], { visible: () => !$('sr-group-select').value })
     ]],
     ['Filed under', [select('Section', 'sr-section-select', 'No Section'), select('Group', 'sr-group-select', 'Standalone')]]
   ];

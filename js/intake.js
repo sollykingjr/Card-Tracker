@@ -42,8 +42,8 @@ function intakeBannerText() {
 function intakeRenderBanner() {
   const box = document.getElementById('intake-banner');
   if (!box) return;
-  const text = INTAKE_API ? intakeBannerText() : '';
-  box.innerHTML = text ? `<button class="intake-banner" onclick="intakeOpen()"><span>${inEsc(text)}</span><span class="intake-banner-go">Open ›</span></button>` : '';
+  const parts = INTAKE_API ? intakeBannerText().split(' · ').filter(Boolean) : [];
+  box.innerHTML = parts.map(text => `<button class="intake-banner" onclick="intakeOpen()"><span>${inEsc(text)}</span><span class="intake-banner-go">Open ›</span></button>`).join('');
 }
 
 function intakeButtonHTML() {

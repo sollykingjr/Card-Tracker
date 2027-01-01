@@ -65,6 +65,7 @@ function setSection(s) {
   const isPort  = s === 'portfolio';
   const isSet   = s === 'settings';
   const isEL    = s === 'ebaylistings';
+  document.body.classList.toggle('on-home', isHome); // phones hide the top tabs on Home
   document.getElementById('prospects-section').style.display = (isWatch || isSB || isSR || isHome || isCT || isPort || isSet || isEL) ? 'none' : '';
   document.getElementById('sb-root').style.display = isSB ? 'block' : 'none';
   document.getElementById('sr-root').style.display = isSR ? 'block' : 'none';
@@ -159,8 +160,7 @@ document.getElementById('rfab').addEventListener('click', () => {
     watchlistLoaded = false;
     loadWatchlist(true);
   } else if (section === 'home') {
-    homeClosingSoonLoaded = false;
-    homeLoadClosingSoon();
+    homeLoadAuctions(true);
   } else {
     loadCardData();
     if (typeof phRefresh === 'function') phRefresh();
