@@ -2103,3 +2103,7 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .sb-saved .sr-opt { flex: 1; min-width: 0; width: auto; }
 .sb-saved button:not(.sr-opt) { border: 0; background: transparent; color: var(--tx2); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .sb-saved button.del { color: var(--dn); }
+
+/* Collection filters: setting rows */
+.ct-filter-rows { margin-bottom: 16px; }
+.ct-filter-sidebar .ct-filter-rows .sr-row { padding-left: 10px; padding-right: 10px; font-size: 13px; }

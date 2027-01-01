@@ -658,65 +658,77 @@ function ctFilterButtonHTML() {
   return `<button class="schip ct-filter-mobile-btn${n ? ' on' : ''}" onclick="ctOpenFilters()">Filters${n ? ` (${n})` : ''}</button>`;
 }
 
-function ctFilterPanelHTML(scope) {
+// One row per filter; tapping a row opens a picker.
+const CT_FILTER_CHOICES = {
+  shortcut: { label: 'Shortcut',
+    options: () => [['', 'None'], ...CT_SHORTCUTS.map(sc => [sc.key, sc.label])],
+    get: () => ctActiveShortcut()?.key || '',
+    set: v => v ? (ctActiveShortcut()?.key !== v && ctToggleShortcut(v)) : ctClearShortcut() },
+  sold:   { label: 'Sold', options: () => [['all', 'All'], ['exclude', 'Exclude sold'], ['only', 'Sold only']], get: () => ctFilterSold, set: v => ctSetFilterSold(v) },
+  listed: { label: 'eBay listings', options: () => [['all', 'All'], ['exclude', 'Exclude listed'], ['only', 'Listed only']], get: () => ctFilterListed, set: v => ctSetFilterListed(v) },
+  inHand: { label: 'In hand only', options: () => [['1', 'On'], ['', 'Off']], get: () => ctFilterInHand ? '1' : '', set: v => !!v !== ctFilterInHand && ctToggleFilterInHand() },
+  photo:  { label: 'Photo', options: () => [['all', 'All'], ['none', 'No photo'], ['needscan', 'In hand, needs scan']], get: () => ctFilterPhoto, set: v => ctSetFilterPhoto(v) },
+  serial: { label: 'Serial numbered', options: () => [['1', 'On'], ['', 'Off']], get: () => ctFilterSerial ? '1' : '', set: v => !!v !== ctFilterSerial && ctToggleFilterSerial() },
+  graded: { label: 'Graded', options: () => [['1', 'On'], ['', 'Off']], get: () => ctFilterGraded ? '1' : '', set: v => !!v !== ctFilterGraded && ctToggleFilterGraded() },
+  untagged: { label: 'No tags', options: () => [['1', 'On'], ['', 'Off']], get: () => ctFilterUntagged ? '1' : '', set: v => !!v !== ctFilterUntagged && ctToggleFilterUntagged() }
+};
+
+function ctFilterRowHTML(label, value, none, onclick) {
+  const esc = String(value || none).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<button type="button" class="sr-row" onclick="${onclick}"><span>${label}</span><span class="sr-row-val${value ? '' : ' quiet'}">${esc} ›</span></button>`;
+}
+
+function ctChoiceRowHTML(key) {
+  const f = CT_FILTER_CHOICES[key];
+  const value = f.get();
+  const [first, ...options] = f.options();
+  // "All", "None" and "Off" are the resting state, shown greyed out
+  const onOff = first[1] === 'On';
+  const rest = onOff ? 'Off' : first[1];
+  const active = (onOff ? [first] : options).find(o => o[0] === value);
+  return ctFilterRowHTML(f.label, active?.[1], rest, `ctOpenFilterChoice('${key}')`);
+}
+
+function ctOpenFilterChoice(key) {
+  const f = CT_FILTER_CHOICES[key];
+  const { sheet, close } = fpSheet(f.label);
+  const box = document.createElement('div');
+  box.className = 'sr-opts';
+  const current = f.get();
+  for (const [value, text] of f.options()) {
+    box.appendChild(fpButton(text, value === current, 'sr-opt', () => { close(); f.set(value); }));
+  }
+  sheet.appendChild(box);
+}
+
+function ctPickerRowHTML(key) {
+  const p = CT_FILTER_PICKERS[key];
+  return ctFilterRowHTML(p.label, p.getSelected().join(', '), 'Any', `ctOpenFilterPicker('${key}')`);
+}
+
+function ctFilterPanelHTML() {
   return `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <div class="mname" style="font-size:18px;margin-bottom:0">Filters</div>
       <button onclick="ctResetFilters()" style="padding:6px 12px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx2);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Reset</button>
     </div>
-
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Shortcuts</div>
-    <div style="margin-bottom:${ctFilterTagsAny.length ? '8px' : '20px'}">${ctShortcutTilesHTML(false)}</div>
-    ${ctFilterTagsAny.length ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--tx2);margin-bottom:20px"><span>Tagged any of: ${ctFilterTagsAny.join(', ')}</span><button onclick="ctClearTagsAny()" style="background:none;border:none;color:var(--tx3);font-size:16px;cursor:pointer;padding:0 4px">×</button></div>` : ''}
-
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Sold</div>
-    <div style="display:flex;gap:6px;margin-bottom:20px">
-      <button class="schip${ctFilterSold==='all'?' on':''}" onclick="ctSetFilterSold('all')" style="flex:1;padding:8px;font-size:11px">All</button>
-      <button class="schip${ctFilterSold==='exclude'?' on':''}" onclick="ctSetFilterSold('exclude')" style="flex:1;padding:8px;font-size:11px">Exclude Sold</button>
-      <button class="schip${ctFilterSold==='only'?' on':''}" onclick="ctSetFilterSold('only')" style="flex:1;padding:8px;font-size:11px">Sold Only</button>
+    <div class="ct-filter-rows">
+      <div class="sr-rows">
+        ${ctChoiceRowHTML('shortcut')}
+        ${ctFilterTagsAny.length ? ctFilterRowHTML('Tagged any of', ctFilterTagsAny.join(', ') + ' ×', '', 'ctClearTagsAny()').replace(' ›</span>', '</span>') : ''}
+      </div>
+      ${fpGroup('Status', ['sold', 'listed', 'inHand', 'photo'].map(ctChoiceRowHTML).join(''))}
+      ${fpGroup('Card', ['serial', 'graded', 'untagged'].map(ctChoiceRowHTML).join(''))}
+      ${fpGroup('Match', ['tags', 'sports', 'years', 'sets'].map(ctPickerRowHTML).join(''))}
     </div>
-
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">In Hand / eBay</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:20px">
-      <button class="schip${ctFilterListed==='all'?' on':''}" onclick="ctSetFilterListed('all')" style="padding:8px;font-size:11px">All</button>
-      <button class="schip${ctFilterInHand?' on':''}" onclick="ctToggleFilterInHand()" style="padding:8px;font-size:11px">In Hand Only</button>
-      <button class="schip${ctFilterListed==='exclude'?' on':''}" onclick="ctSetFilterListed('exclude')" style="padding:8px;font-size:11px">Exclude eBay Listings</button>
-      <button class="schip${ctFilterListed==='only'?' on':''}" onclick="ctSetFilterListed('only')" style="padding:8px;font-size:11px">eBay Listings Only</button>
-    </div>
-
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Photo</div>
-    <div style="display:flex;gap:6px;margin-bottom:20px">
-      <button class="schip${ctFilterPhoto==='all'?' on':''}" onclick="ctSetFilterPhoto('all')" style="flex:1;padding:8px;font-size:11px">All</button>
-      <button class="schip${ctFilterPhoto==='none'?' on':''}" onclick="ctSetFilterPhoto('none')" style="flex:1;padding:8px;font-size:11px">No Photo</button>
-      <button class="schip${ctFilterPhoto==='needscan'?' on':''}" onclick="ctSetFilterPhoto('needscan')" style="flex:1;padding:8px;font-size:11px">In Hand · Needs Scan</button>
-    </div>
-
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Card Attributes</div>
-    <label style="display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;border-bottom:1px solid var(--bdr)">
-      <input type="checkbox" ${ctFilterSerial ? 'checked' : ''} onchange="ctToggleFilterSerial()" style="width:18px;height:18px;accent-color:var(--acc)">
-      <span style="font-size:14px;color:var(--tx)">Serial Numbered</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer">
-      <input type="checkbox" ${ctFilterGraded ? 'checked' : ''} onchange="ctToggleFilterGraded()" style="width:18px;height:18px;accent-color:var(--acc)">
-      <span style="font-size:14px;color:var(--tx)">Graded</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;border-top:1px solid var(--bdr)">
-      <input type="checkbox" ${ctFilterUntagged ? 'checked' : ''} onchange="ctToggleFilterUntagged()" style="width:18px;height:18px;accent-color:var(--acc)">
-      <span style="font-size:14px;color:var(--tx)">No Tags</span>
-    </label>
-
-    ${ctPickerHTML('tags', scope)}
-    ${ctPickerHTML('sports', scope)}
-    ${ctPickerHTML('years', scope)}
-    ${ctPickerHTML('sets', scope)}
   `;
 }
 
 function ctRenderFilterContent() {
   const sheetBox = document.getElementById('ct-filter-content');
-  if (sheetBox) sheetBox.innerHTML = ctFilterPanelHTML('sheet');
+  if (sheetBox) sheetBox.innerHTML = ctFilterPanelHTML();
   const sidebarBox = document.getElementById('ct-filter-sidebar-content');
-  if (sidebarBox) sidebarBox.innerHTML = ctFilterPanelHTML('sidebar');
+  if (sidebarBox) sidebarBox.innerHTML = ctFilterPanelHTML();
 }
 
 function ctOpenFilters() {
@@ -836,10 +848,6 @@ function ctPickerToggle(key, value) {
   ctRenderBody();
 }
 
-function ctPickerSelect(key, value) {
-  ctPickerToggle(key, value);
-}
-
 function ctOpenFilterPicker(key) {
   const p = CT_FILTER_PICKERS[key];
   openPicker({
@@ -848,47 +856,6 @@ function ctOpenFilterPicker(key) {
     selected: p.getSelected,
     toggle: v => ctPickerToggle(key, v)
   });
-}
-
-function ctPickerFilterSuggestions(key, scope) {
-  const input = document.getElementById(`ct-picker-input-${scope}-${key}`);
-  const dd = document.getElementById(`ct-picker-dropdown-${scope}-${key}`);
-  if (!input || !dd) return;
-  const p = CT_FILTER_PICKERS[key];
-  const val = input.value.trim().toLowerCase();
-  const selected = p.getSelected();
-  const available = p.getOptions().filter(v => !selected.includes(v));
-  const matches = val ? available.filter(v => foldText(v).includes(foldText(val))) : available;
-
-  if (!matches.length) {
-    dd.style.display = 'none';
-    dd.innerHTML = '';
-    return;
-  }
-  dd.innerHTML = matches.map(v => `
-    <div onclick="ctPickerToggle('${key}', '${v.replace(/'/g,"\\'")}')" style="padding:8px 10px;cursor:pointer;font-size:12px;color:var(--tx)">${v}</div>
-  `).join('');
-  dd.style.display = 'block';
-}
-
-function ctPickerHTML(key, scope) {
-  const p = CT_FILTER_PICKERS[key];
-  const selected = p.getSelected();
-  return `
-    <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:20px 0 8px">${p.label}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:${selected.length ? '10px' : '0'}">
-      ${selected.map(v => `
-        <div style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:20px;background:var(--acc-bg);border:1px solid var(--acc-bdr);color:var(--acc);font-size:11px;font-weight:700">
-          ${v}
-          <button onclick="ctPickerToggle('${key}', '${v.replace(/'/g,"\\'")}')" style="background:none;border:none;color:var(--acc);font-size:13px;cursor:pointer;padding:0;line-height:1;font-family:inherit">×</button>
-        </div>
-      `).join('')}
-    </div>
-    ${isPhone() ? `<button class="pick-open" onclick="ctOpenFilterPicker('${key}')">Choose ${p.label.toLowerCase()}…</button>` : `<div style="position:relative">
-      <input id="ct-picker-input-${scope}-${key}" placeholder="Search ${p.label.toLowerCase()}..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:12px;font-family:inherit" oninput="ctPickerFilterSuggestions('${key}','${scope}')" onfocus="ctPickerFilterSuggestions('${key}','${scope}')">
-      <div id="ct-picker-dropdown-${scope}-${key}" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;max-height:160px;overflow-y:auto;z-index:60;box-shadow:var(--shadow-lg)"></div>
-    </div>`}
-  `;
 }
 
 // What you actually took back on a sold card: sale price minus tax, fees and shipping (= net profit + cost).
