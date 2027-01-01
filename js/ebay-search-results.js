@@ -206,7 +206,7 @@ async function initSearchResults() {
             <div class="sr-chip-row" id="sr-type-chips">
               <button class="sr-chip-btn on" data-val="BOTH">Both</button>
               <button class="sr-chip-btn" data-val="AUCTION">Auction</button>
-              <button class="sr-chip-btn" data-val="FIXED_PRICE">BIN</button>
+              <button class="sr-chip-btn" data-val="FIXED_PRICE">Buy It Now</button>
             </div>
           </div>
           <div class="sr-form-row" id="sr-schedule-row">
@@ -251,7 +251,7 @@ async function initSearchResults() {
           <div id="sr-player-wrap">
             <div class="sr-form-section">Players</div>
             <div class="sr-chip-row" id="sr-player-chips">
-              <button class="sr-chip-btn on" data-val="">All</button>
+              <button class="sr-chip-btn on" data-val="">Everyone</button>
               <button class="sr-chip-btn" data-val="stars">Stars</button>
               <button class="sr-chip-btn" data-val="hof">HOF</button>
             </div>
@@ -340,6 +340,7 @@ async function initSearchResults() {
   document.getElementById('sr-group-cancel-btn').onclick = () => closeGroupForm();
   document.getElementById('sr-save-btn').onclick = saveSearch;
   document.getElementById('sr-group-save-btn').onclick = saveGroup;
+  srBuildFormRows();
 
   await loadData();
 
@@ -1015,12 +1016,185 @@ function openSearchForm(search, presetGroupId) {
     document.getElementById('sr-save-btn').onclick = saveSearch;
   }
 
+  srCloseSheet();
+  srRefreshRows();
+
   // Update visibility when group changes
   sel.onchange = () => { updateScheduleNotifyVisibility(sel.value); srDefaultNotify(sel.value); };
   sectionSel.onchange = () => {
     populateGroupSelect(sectionSel.value);
     updateScheduleNotifyVisibility(sel.value);
   };
+}
+
+// ── Search form rows: one row per setting, tap for a small picker ─────────────
+// The original controls are moved into the pickers, so save/load logic reads them unchanged.
+let srRows = [];
+
+function srBuildFormRows() {
+  const form = document.querySelector('#sr-form-wrap .sr-form');
+  const $ = id => document.getElementById(id);
+  const rowOf = id => $(id).closest('.sr-form-row');
+  const chipText = id => document.querySelector(`#${id} .sr-chip-btn.on`)?.textContent.trim() || '';
+  const selText = id => $(id).selectedOptions[0]?.textContent || '';
+  const onOff = id => $(id).checked ? 'On' : 'Off';
+  const shown = el => el.style.display !== 'none';
+
+  const chips = (label, chipsId, quiet, els, extra = {}) =>
+    ({ label, els: els || [rowOf(chipsId)], value: () => chipText(chipsId), quiet, pick: true, ...extra });
+  const select = (label, id, quiet) =>
+    ({ label, els: [rowOf(id)], value: () => selText(id), quiet, select: id, pick: true });
+  const toggle = (label, id, els, extra = {}) =>
+    ({ label, els, value: () => onOff(id), quiet: 'Off', toggle: id, pick: true, ...extra });
+
+  const priceRows = [rowOf('sr-min-price'), rowOf('sr-max-price')];
+  const moreEls = [rowOf('sr-serial'), rowOf('sr-us-only'), rowOf('sr-pl-tier'), $('sr-pl-detail'), $('sr-kw-filter-wrap')];
+  const sellerRow = document.querySelector('#sr-form-wrap .sr-seller-row');
+
+  const groups = [
+    ['What to find', [
+      chips('Category', 'sr-category-chips', 'All'),
+      chips('Sport', 'sr-sport-chips', 'All'),
+      chips('Players', 'sr-player-chips', 'Everyone', [$('sr-player-wrap')]),
+      chips('Condition', 'sr-condition-chips', 'Any'),
+      chips('Listing type', 'sr-type-chips', 'Both'),
+      { label: 'Price', els: priceRows, quiet: 'Any price', value: () => {
+        const a = $('sr-min-price').value, b = $('sr-max-price').value;
+        return a && b ? `$${a}–$${b}` : a ? `$${a} and up` : b ? `Up to $${b}` : 'Any price';
+      } },
+      { label: 'Seller', els: [sellerRow], quiet: 'Any seller', value: () => {
+        const v = $('sr-seller').value.trim();
+        return !v ? 'Any seller' : `${getChipVal('sr-seller-mode-chips') === 'include' ? 'Only' : 'Not'} ${v}`;
+      } },
+      { label: 'More filters', els: moreEls, quiet: 'None', value: () => [
+        $('sr-serial').checked && 'Serial numbered',
+        $('sr-us-only').checked && 'US only',
+        getChipVal('sr-pl-tier') && chipText('sr-pl-tier'),
+        ($('sr-include-keywords').value.trim() || $('sr-exclude-keywords').value.trim()) && 'Keywords'
+      ].filter(Boolean).join(', ') || 'None' }
+    ]],
+    ['Alerts', [
+      chips('Schedule', 'sr-schedule-chips', '', [$('sr-schedule-row')]),
+      toggle('Notify', 'sr-notify', [$('sr-notify-row')]),
+      chips('Name players in push', 'sr-push-chips', 'Off', [$('sr-push-row')],
+        { visible: () => !shown($('sr-notify-row')) || $('sr-notify').checked }),
+      { label: 'Notification keywords', els: [$('sr-keywords-wrap')], quiet: 'None',
+        visible: () => !shown($('sr-notify-row')) || $('sr-notify').checked,
+        value: () => $('sr-keywords').value.trim() || 'None' },
+      // Daily digest only applies to standalone searches
+      toggle('Daily digest', 'sr-daily-digest', [$('sr-daily-digest-row')], { visible: () => !$('sr-group-select').value }),
+      toggle('Show on home page', 'sr-show-on-home', [rowOf('sr-show-on-home')])
+    ]],
+    ['Filed under', [select('Section', 'sr-section-select', 'No Section'), select('Group', 'sr-group-select', 'Standalone')]]
+  ];
+
+  // Header with Cancel / title / Save
+  const head = document.createElement('div');
+  head.className = 'sr-fhead';
+  head.append($('sr-cancel-btn'), $('sr-form-title'), $('sr-save-btn'));
+  const oldBtns = form.querySelector('.sr-form-btns');
+  oldBtns.remove();
+  form.querySelectorAll(':scope > .sr-form-section').forEach(el => el.remove());
+  form.prepend(head);
+  form.classList.add('sr-form-rows');
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sr-sheet-back';
+  backdrop.onclick = e => { if (e.target === backdrop) srCloseSheet(); };
+
+  srRows = [];
+  for (const [title, defs] of groups) {
+    const h = document.createElement('div');
+    h.className = 'sr-rows-title';
+    h.textContent = title;
+    const box = document.createElement('div');
+    box.className = 'sr-rows';
+    form.append(h, box);
+    for (const def of defs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sr-row';
+      btn.innerHTML = '<span></span><span class="sr-row-val"></span>';
+      btn.firstChild.textContent = def.label;
+      box.appendChild(btn);
+
+      const sheet = document.createElement('div');
+      sheet.className = 'sr-sheet' + (def.pick ? '' : ' sr-sheet-top');
+      const st = document.createElement('div');
+      st.className = 'sr-sheet-title';
+      st.textContent = def.label;
+      sheet.appendChild(st);
+      const opts = document.createElement('div');
+      opts.className = 'sr-opts';
+      if (def.select || def.toggle) sheet.appendChild(opts);
+      const body = document.createElement('div');
+      body.className = def.select || def.toggle ? 'sr-sheet-src' : def.pick ? 'sr-sheet-pick' : 'sr-sheet-body';
+      body.append(...def.els);
+      sheet.appendChild(body);
+      if (!def.pick) {
+        const done = document.createElement('button');
+        done.type = 'button';
+        done.className = 'sr-save-btn sr-sheet-done';
+        done.textContent = 'Done';
+        done.onclick = srCloseSheet;
+        sheet.appendChild(done);
+      }
+      backdrop.appendChild(sheet);
+
+      const row = { ...def, btn, sheet, opts };
+      btn.onclick = () => {
+        if (row.select) {
+          const sel = $(row.select);
+          srFillOptions(opts, [...sel.options].map(o => [o.value, o.textContent]), sel.value, v => {
+            sel.value = v;
+            sel.dispatchEvent(new Event('change'));
+          });
+        } else if (row.toggle) {
+          const box = $(row.toggle);
+          srFillOptions(opts, [['1', 'On'], ['', 'Off']], box.checked ? '1' : '', v => {
+            box.checked = !!v;
+            if (row.toggle === 'sr-notify') updateScheduleNotifyVisibility($('sr-group-select').value);
+          });
+        }
+        backdrop.classList.add('open');
+        sheet.classList.add('open');
+      };
+      // Single-choice chip pickers close as soon as one is tapped
+      if (def.pick && !def.select && !def.toggle) {
+        sheet.addEventListener('click', e => { if (e.target.closest('.sr-chip-btn')) srCloseSheet(); });
+      }
+      srRows.push(row);
+    }
+  }
+  form.appendChild(backdrop);
+  ['click', 'input', 'change'].forEach(ev => form.addEventListener(ev, srRefreshRows));
+}
+
+function srFillOptions(box, options, current, onPick) {
+  box.innerHTML = '';
+  for (const [value, text] of options) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sr-opt' + (value === current ? ' on' : '');
+    b.textContent = text;
+    b.onclick = () => { onPick(value); srCloseSheet(); srRefreshRows(); };
+    box.appendChild(b);
+  }
+}
+
+function srCloseSheet() {
+  document.querySelectorAll('.sr-sheet-back, .sr-sheet').forEach(el => el.classList.remove('open'));
+}
+
+function srRefreshRows() {
+  for (const r of srRows) {
+    const visible = r.els.some(el => el.style.display !== 'none') && (!r.visible || r.visible());
+    r.btn.style.display = visible ? '' : 'none';
+    const v = r.value();
+    const out = r.btn.lastChild;
+    out.textContent = `${v} ›`;
+    out.classList.toggle('quiet', v === r.quiet);
+  }
 }
 
 // Picking a Per search group starts Notify at that group's setting
