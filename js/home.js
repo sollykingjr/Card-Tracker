@@ -165,7 +165,7 @@ function homeRenderClosingSoon() {
           <div class="rc-date"><span class="wl-countdown ${cls}" data-end="${item.endTime}">${text}</span>${price ? ' · ' + price : ''}${playerPriceHtml}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
-          <a href="${ebayUrl}" target="_blank" style="padding:6px 10px;border:1px solid var(--acc-bdr);border-radius:8px;background:var(--acc-bg);color:var(--acc);font-size:11px;font-weight:700;text-decoration:none;text-align:center">View</a>
+          <a href="${ebayUrl}" target="_blank" style="padding:6px 10px;border:1px solid var(--acc-bdr);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:11px;font-weight:700;text-decoration:none;text-align:center">View</a>
           <button class="sr-listing-snipe" onclick="openSnipeModal('${item.itemId}')" style="padding:6px 10px;font-size:11px">Snipe</button>
         </div>
       </div>

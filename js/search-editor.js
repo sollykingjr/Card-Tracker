@@ -122,22 +122,22 @@ function openSearchEditor(opts) {
   const wrap = document.createElement('div');
   wrap.id = 'search-editor';
   wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1100;display:flex;align-items:flex-end;justify-content:center';
-  const btn2 = 'flex:1;height:38px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
+  const btn2 = 'flex:1;height:38px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
   wrap.innerHTML = `
-    <div style="background:var(--bg2);width:100%;max-width:600px;max-height:88vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 18px 28px;border:1px solid var(--bdr2);border-bottom:none;box-sizing:border-box">
+    <div style="background:var(--bg2);width:100%;max-width:600px;max-height:88vh;overflow-y:auto;border-radius:10px 10px 0 0;padding:18px 18px 28px;border:1px solid var(--bdr2);border-bottom:none;box-sizing:border-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <div style="font-size:16px;font-weight:700;color:var(--tx)">${heading}</div>
         <button onclick="closeSearchEditor()" style="background:none;border:none;color:var(--tx3);font-size:22px;line-height:1;cursor:pointer;padding:0 4px">×</button>
       </div>
       <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Tap to remove</div>
       <div id="se-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
-      <textarea id="se-text" rows="2" oninput="seRenderChips()" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:16px;font-family:inherit;resize:vertical"></textarea>
+      <textarea id="se-text" rows="2" oninput="seRenderChips()" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:16px;font-family:inherit;resize:vertical"></textarea>
       ${seState.maxLen ? '<div id="se-count" style="font-size:12px;color:var(--tx3);margin-top:4px;text-align:right"></div>' : ''}
       <div style="display:flex;gap:8px;margin-top:10px">
         <button onclick="seApply('suggested')" style="${btn2}">Suggested</button>
         <button onclick="seApply('full')" style="${btn2}">${fullLabel}</button>
       </div>
-      <button onclick="seGo()" style="width:100%;height:46px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:10px">${applyLabel}</button>
+      <button onclick="seGo()" style="width:100%;height:46px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:10px">${applyLabel}</button>
     </div>`;
   wrap.addEventListener('click', e => { if (e.target === wrap) closeSearchEditor(); });
   document.body.appendChild(wrap);
@@ -167,7 +167,7 @@ function seRenderChips() {
     chip.type = 'button';
     chip.textContent = tok;
     const isPlayer = seState.player && tok.toLowerCase() === seState.player.toLowerCase();
-    chip.style.cssText = `padding:6px 10px;border-radius:16px;border:1px solid ${isPlayer ? 'var(--acc-bdr)' : 'var(--bdr2)'};background:${isPlayer ? 'var(--acc-bg)' : 'var(--surf2)'};color:${isPlayer ? 'var(--acc)' : 'var(--tx)'};font-size:13px;font-weight:600;cursor:pointer;font-family:inherit`;
+    chip.style.cssText = `padding:6px 10px;border-radius:6px;border:1px solid ${isPlayer ? 'var(--acc-bdr)' : 'var(--bdr2)'};background:${isPlayer ? 'var(--acc-bg)' : 'var(--surf2)'};color:${isPlayer ? 'var(--acc)' : 'var(--tx)'};font-size:13px;font-weight:600;cursor:pointer;font-family:inherit`;
     chip.onclick = () => {
       const next = seTokenize(input.value, seState.player);
       next.splice(i, 1);

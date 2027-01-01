@@ -13,8 +13,8 @@ let lotPublishing = false;
 const lotCards = () => lotIds.map(id => cards.find(c => c.itemId === id)).filter(Boolean);
 const lotEsc = s => ebayEsc(s);
 const lotName = c => c.fullCard || c.playerDisplay || c.itemId;
-const LOT_BTN = 'padding:8px 14px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
-const LOT_MAIN = 'width:100%;height:46px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px';
+const LOT_BTN = 'padding:8px 14px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
+const LOT_MAIN = 'width:100%;height:46px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px';
 
 // ── The pick list (shown above the collection) ──
 function lotSave() {
@@ -38,7 +38,7 @@ function lotBarHTML() {
   if (!list.length) return '';
   const cost = list.reduce((s, c) => s + safeNum(c.purchasePrice), 0);
   return `
-    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:10px;padding:10px;margin-top:10px">
+    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:6px;padding:10px;margin-top:10px">
       <div style="display:flex;align-items:center;gap:6px">
         <div style="flex:1;font-size:12px;color:var(--tx2);font-weight:700">Lot (${list.length}) · cost $${cost.toFixed(2)}</div>
         <button style="${LOT_BTN};border-color:var(--acc-bdr);background:var(--acc-bg);color:var(--acc)" onclick="lotOpen()">Create lot</button>
@@ -158,7 +158,7 @@ function lotOpen() {
   lotDraft.form.schedule = ebayFutureSchedule(lotDraft.form.schedule);
   const f = lotDraft.form, max = lotCapacity(list.length), pages = lotPageCount(list.length);
   const label = t => `<div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">${t}</div>`;
-  const inp = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit';
+  const inp = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit';
   ebayShowScreen(`
     <div class="section-hdr">Create Lot (${list.length} cards)</div>
     ${label('Title')}<input id="lot-title" maxlength="80" style="${inp}" value="${lotEsc(f.title)}">

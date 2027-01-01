@@ -120,13 +120,13 @@ function draftListHTML(query) {
   const q = foldText(query || '');
   const shown = drafts.filter(d => !q || foldText(d.title || '').includes(q) || d.itemIds.some(id => id.includes(query)));
   if (!shown.length) return `<div style="padding:24px 0;text-align:center;color:var(--tx3);font-size:14px">${drafts.length ? 'No drafts match' : 'No saved drafts'}</div>`;
-  return `<div style="background:var(--bg2);border:1px solid var(--bdr2);border-radius:12px;padding:0 10px">${shown.map(draftRow).join('')}</div>`;
+  return `<div style="background:var(--bg2);border:1px solid var(--bdr2);border-radius:6px;padding:0 10px">${shown.map(draftRow).join('')}</div>`;
 }
 function draftCardHTML(itemId) {
   const mine = drafts.filter(d => d.itemIds.includes(itemId));
   if (!mine.length) return '';
   return `
-    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:10px;padding:8px 10px;margin-bottom:12px">
+    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:6px;padding:8px 10px;margin-bottom:12px">
       <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Listing draft${mine.length > 1 ? 's' : ''}</div>
       ${mine.map(draftRow).join('')}
     </div>`;

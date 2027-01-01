@@ -115,7 +115,7 @@ function renderSearchDropdown(idPrefix, matches) {
         <div class="qs-dd-name">${c.fullCard || c.playerDisplay || '—'}</div>
         <div class="qs-dd-sub">${dateLine}</div>
       </div>
-      ${c.itemId ? `<button onclick="event.stopPropagation();ctCopyId('${c.itemId.replace(/'/g,"\\'")}', this)" style="padding:5px 9px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx2);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0">Copy ID</button>` : ''}
+      ${c.itemId ? `<button onclick="event.stopPropagation();ctCopyId('${c.itemId.replace(/'/g,"\\'")}', this)" style="padding:5px 9px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx2);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0">Copy ID</button>` : ''}
     </div>
   `;
   }).join('');

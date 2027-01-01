@@ -218,10 +218,10 @@ const ctEstLabel = est => (CT_EST_GRADES.find(g => g[0] === est) || [est, est])[
 function ctGradeHtml(idx) {
   const c = cards[idx];
   const est = ctEstCache[c.itemId] || '';
-  if (!c.itemId) return c.grade ? `<div class="ct-row"><span>Grade</span><b>${c.grade}</b></div>` : '';
+  if (!c.itemId) return c.grade ? `<div class="ct-grow"><span>Grade</span><b>${c.grade}</b></div>` : '';
   const value = c.grade || (est ? 'Est. ' + ctEstLabel(est) : '');
-  if (c.salePrice) return value ? `<div class="ct-row"><span>Grade</span><b>${value}</b></div>` : '';
-  return `<button type="button" class="ct-row" onclick="ctOpenGrade(${idx})"><span>Grade &amp; centering</span><b class="${value ? '' : 'quiet'}">${value || 'Not set'} ›</b></button>`;
+  if (c.salePrice) return value ? `<div class="ct-grow"><span>Grade</span><b>${value}</b></div>` : '';
+  return `<button type="button" class="ct-grow" onclick="ctOpenGrade(${idx})"><span>Grade &amp; centering</span><b class="${value ? '' : 'quiet'}">${value || 'Not set'} ›</b></button>`;
 }
 
 // Fills the row, including in the copy of the modal that "Back" restores
@@ -353,10 +353,10 @@ function ctRenderTags(idx) {
     <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Tags</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:${c.itemId ? '8px' : '0'}">
       ${tags.length ? tags.map(t => t === 'Sold'
-        ? `<div style="padding:5px 11px;border-radius:20px;background:var(--acc-bg);color:var(--acc);font-size:11px;font-weight:700">Sold</div>`
+        ? `<div style="padding:5px 11px;border-radius:4px;background:var(--acc-bg);color:var(--acc);font-size:11px;font-weight:700">Sold</div>`
         : t === 'Listed'
-        ? `<div style="padding:5px 11px;border-radius:20px;background:var(--b3-bg);color:var(--b3-tx);font-size:11px;font-weight:700">Listed</div>`
-        : `<div style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:20px;background:var(--surf2);border:1px solid var(--bdr2);color:var(--tx2);font-size:11px;font-weight:700">
+        ? `<div style="padding:5px 11px;border-radius:4px;background:var(--b3-bg);color:var(--b3-tx);font-size:11px;font-weight:700">Listed</div>`
+        : `<div style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:4px;background:var(--surf2);border:1px solid var(--bdr2);color:var(--tx2);font-size:11px;font-weight:700">
              ${t}
              <button onclick="ctRemoveTag(${idx}, '${t.replace(/'/g,"\\'")}')" style="background:none;border:none;color:var(--tx3);font-size:13px;cursor:pointer;padding:0;line-height:1;font-family:inherit">×</button>
            </div>`
@@ -365,10 +365,10 @@ function ctRenderTags(idx) {
     ${c.itemId && isPhone() ? `<button class="pick-open" onclick="ctOpenTagPicker(${idx})">+ Add a tag</button>` : c.itemId ? `
       <div style="display:flex;gap:6px">
         <div style="position:relative;flex:1">
-          <input id="ct-tag-input" placeholder="Add a tag..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:12px;font-family:inherit" oninput="ctFilterTagSuggestions(${idx})" onfocus="ctFilterTagSuggestions(${idx})" onkeydown="if(event.key==='Enter'){event.preventDefault();ctAddTag(${idx})}">
-          <div id="ct-tag-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:8px;max-height:160px;overflow-y:auto;z-index:60;box-shadow:var(--shadow-lg)"></div>
+          <input id="ct-tag-input" placeholder="Add a tag..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:12px;font-family:inherit" oninput="ctFilterTagSuggestions(${idx})" onfocus="ctFilterTagSuggestions(${idx})" onkeydown="if(event.key==='Enter'){event.preventDefault();ctAddTag(${idx})}">
+          <div id="ct-tag-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;background:var(--surf2);border:1px solid var(--bdr2);border-radius:6px;max-height:160px;overflow-y:auto;z-index:60;box-shadow:var(--shadow-lg)"></div>
         </div>
-        <button onclick="ctAddTag(${idx})" style="padding:8px 14px;border:1px solid var(--acc-bdr);border-radius:8px;background:var(--acc-bg);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0">Add</button>
+        <button onclick="ctAddTag(${idx})" style="padding:8px 14px;border:1px solid var(--acc-bdr);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0">Add</button>
       </div>
     ` : ''}
   `;
@@ -563,9 +563,9 @@ function ctThumbHTML(itemId) {
   const scan = itemId ? ctScanCache[itemId] : null;
   const src = scan?.front?.thumbSm || scan?.front?.thumb;
   if (src) {
-    return `<img src="${src}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--bdr2);flex-shrink:0" loading="lazy">`;
+    return `<img src="${src}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--bdr2);flex-shrink:0" loading="lazy">`;
   }
-  return `<div style="width:64px;height:64px;border-radius:8px;background:var(--surf2);border:1px solid var(--bdr);flex-shrink:0"></div>`;
+  return `<div style="width:64px;height:64px;border-radius:6px;background:var(--surf2);border:1px solid var(--bdr);flex-shrink:0"></div>`;
 }
 let ctViewMode = 'list';
 
@@ -621,9 +621,9 @@ function ctCopyNameList(btn) {
 function ctNameBarHTML() {
   const list = ctNameListCards();
   if (!list.length) return '';
-  const btn = 'padding:8px 14px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
+  const btn = 'padding:8px 14px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit';
   return `
-    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:10px;padding:10px;margin-top:10px">
+    <div style="background:var(--surf);border:1px solid var(--acc-bdr);border-radius:6px;padding:10px;margin-top:10px">
       <div style="display:flex;align-items:center;gap:6px">
         <div style="flex:1;font-size:12px;color:var(--tx2);font-weight:700">Name List (${list.length})</div>
         <button style="${btn};border-color:var(--acc-bdr);background:var(--acc-bg);color:var(--acc)" onclick="ctCopyNameList(this)">Copy names</button>
@@ -757,7 +757,7 @@ function ctFilterPanelHTML() {
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <div class="mname" style="font-size:18px;margin-bottom:0">Filters</div>
-      <button onclick="ctResetFilters()" style="padding:6px 12px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx2);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Reset</button>
+      <button onclick="ctResetFilters()" style="padding:6px 12px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx2);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Reset</button>
     </div>
     <div class="ct-filter-rows">
       <div class="sr-rows">
@@ -952,7 +952,7 @@ function ctListRowHTML(c) {
             ${listed ? '<span class="badge b3">Listed</span>' : ''}
             ${c.salePrice ? '<span class="badge" style="background:rgba(248,113,113,.15);color:var(--dn)">Sold</span>' : ''}
           </div>
-          ${tags.length ? `<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px">${tags.map(t => `<span style="padding:2px 8px;border-radius:20px;background:var(--surf2);border:1px solid var(--bdr2);color:var(--tx2);font-size:10px;font-weight:600">${t}</span>`).join('')}</div>` : ''}
+          ${tags.length ? `<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px">${tags.map(t => `<span style="padding:2px 8px;border-radius:4px;background:var(--surf2);border:1px solid var(--bdr2);color:var(--tx2);font-size:10px;font-weight:600">${t}</span>`).join('')}</div>` : ''}
         </div>
       </div>
     </div>`;
@@ -963,7 +963,7 @@ function ctCardBoxHTML(c) {
   const scan = c.itemId ? ctScanCache[c.itemId] : null;
   const src = scan?.front?.thumbSm || scan?.front?.thumb;
   return `
-    <div style="cursor:pointer;border:1px solid var(--bdr);border-radius:12px;overflow:hidden;background:var(--surf)" onclick="ctOpenCard(${cards.indexOf(c)})">
+    <div style="cursor:pointer;border:1px solid var(--bdr);border-radius:6px;overflow:hidden;background:var(--surf)" onclick="ctOpenCard(${cards.indexOf(c)})">
       ${src
         ? `<img src="${src}" style="width:100%;aspect-ratio:2.5/3.5;object-fit:cover;display:block;border-radius:6px" loading="lazy">`
         : `<div style="width:100%;aspect-ratio:2.5/3.5;background:var(--surf2);border-radius:6px"></div>`
@@ -989,9 +989,9 @@ function ctPaginationHTML(page, totalPages) {
   if (totalPages <= 1) return '';
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0;gap:8px">
-      <button onclick="ctSetPage(${page - 1})" ${page <= 1 ? 'disabled' : ''} style="padding:8px 16px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;opacity:${page <= 1 ? '0.4' : '1'}">← Prev</button>
+      <button onclick="ctSetPage(${page - 1})" ${page <= 1 ? 'disabled' : ''} style="padding:8px 16px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;opacity:${page <= 1 ? '0.4' : '1'}">← Prev</button>
       <div style="font-size:12px;color:var(--tx3)">Page ${page} of ${totalPages}</div>
-      <button onclick="ctSetPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''} style="padding:8px 16px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;opacity:${page >= totalPages ? '0.4' : '1'}">Next →</button>
+      <button onclick="ctSetPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''} style="padding:8px 16px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;opacity:${page >= totalPages ? '0.4' : '1'}">Next →</button>
     </div>
   `;
 }
@@ -1185,7 +1185,7 @@ function ctRenderListing(idx) {
   const c = cards[idx];
   if (!box || !c) return;
   const listed = c.itemId && !c.salePrice && ctGetTags(c).includes('Listed');
-  box.innerHTML = listed ? `<button onclick="emlOpenForCard('${c.itemId.replace(/'/g,"\\'")}')" style="width:100%;height:44px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">View eBay listing →</button>` : '';
+  box.innerHTML = listed ? `<button onclick="emlOpenForCard('${c.itemId.replace(/'/g,"\\'")}')" style="width:100%;height:44px;border:1px solid var(--acc-bdr);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">View eBay listing →</button>` : '';
 }
 
 function ctOpenCard(idx) {
@@ -1290,7 +1290,7 @@ function ctShowEditMetadata(idx) {
     return `
       <div style="margin-bottom:12px">
         <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
-        <input id="${inputId}" value="${val.replace(/"/g,'&quot;')}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">
+        <input id="${inputId}" value="${val.replace(/"/g,'&quot;')}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">
       </div>
     `;
   };
@@ -1317,7 +1317,7 @@ function ctShowEditMetadata(idx) {
       ${fieldInput('Grade', 'Grade')}
     </div>
     <div id="ct-edit-status" style="font-size:12px;color:var(--tx3);margin:4px 0 10px"></div>
-    <button id="ct-edit-save-btn" onclick="ctSaveMetadata(${idx})" style="width:100%;height:42px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Save Changes</button>
+    <button id="ct-edit-save-btn" onclick="ctSaveMetadata(${idx})" style="width:100%;height:42px;border:1px solid var(--acc-bdr);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">Save Changes</button>
   `;
 }
 
@@ -1332,7 +1332,7 @@ function ctShowRefund(idx) {
   if (menu) menu.classList.remove('on');
   const c = cards[idx];
   if (!c) return;
-  const btn = 'width:100%;height:44px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:10px';
+  const btn = 'width:100%;height:44px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:10px';
   document.getElementById('mcontent').innerHTML = `
     <div style="position:sticky;top:0;background:var(--bg);padding:10px 0 8px;z-index:10;margin-bottom:6px">
       <button onclick="document.getElementById('mcontent').innerHTML=_modalMainHtml"
@@ -1453,7 +1453,7 @@ async function ctLoadScans(itemId, force) {
       <div style="display:grid;grid-template-columns:repeat(${shots.length},1fr);gap:8px">
         ${shots.map(s => `
           <a href="${s.link}" target="_blank" rel="noopener" style="display:block">
-            <img src="${s.thumb}" style="width:100%;border-radius:10px;border:1px solid var(--bdr2);display:block" loading="lazy">
+            <img src="${s.thumb}" style="width:100%;border-radius:6px;border:1px solid var(--bdr2);display:block" loading="lazy">
           </a>
         `).join('')}
       </div>

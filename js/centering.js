@@ -45,7 +45,7 @@ async function lookUp(id) {
 
 // The saved result, large at the top: front and back side by side
 function savedPanel(box, data, when) {
-  box.style.cssText = 'border:2px solid #bbb;border-radius:14px;padding:14px 8px 18px;margin-bottom:22px;text-align:center';
+  box.style.cssText = 'border:2px solid #bbb;border-radius:6px;padding:14px 8px 18px;margin-bottom:22px;text-align:center';
   const column = s => {
     const d = data[s];
     const [L, R] = ['L', 'R'].map(k => d.lines[k].inner.off - d.lines[k].outer.off);
@@ -70,7 +70,7 @@ async function start(id, sides, main) {
   const top = el('div', '');
   main.append(top);
   const views = {};
-  const confirm = el('button', 'width:100%;padding:13px 0;border:1px solid #bbb;border-radius:8px;background:#f4f4f4;color:#111;font:600 16px -apple-system,sans-serif', 'Confirm and save');
+  const confirm = el('button', 'width:100%;padding:13px 0;border:1px solid #bbb;border-radius:6px;background:#f4f4f4;color:#111;font:600 16px -apple-system,sans-serif', 'Confirm and save');
   const status = el('div', 'color:#666;font-size:13px;margin:8px 0 20px');
   let loading = true;
   const refresh = () => {

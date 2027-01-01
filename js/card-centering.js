@@ -53,7 +53,7 @@ async function ccOpen(idx) {
   root.append(back, el('div', 'margin-bottom:12px', 'Centering'));
   root.lastChild.className = 'section-hdr';
   const holder = el('div', '');
-  const confirm = el('button', 'width:100%;height:44px;border:1px solid var(--acc-bdr);border-radius:10px;background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit', 'Confirm');
+  const confirm = el('button', 'width:100%;height:44px;border:1px solid var(--acc-bdr);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit', 'Confirm');
   const status = el('div', 'font-size:12px;color:var(--tx3);margin-top:6px');
   root.append(holder, confirm, status);
   document.getElementById('mcontent').replaceChildren(root);

@@ -44,8 +44,8 @@ function modalCards(name) {
       <div><div class="sc-l">ROI on Sold</div><div class="sc-v">${roi!==null?`<span class="${roi>=0?'up':'dn'}">${roi>=0?'+':''}${roi.toFixed(1)}%</span>`:'—'}</div></div>
     </div>
     <div style="display:flex;gap:8px">
-      ${owned.length?`<button onclick="showCardsSubview('owned','${name}')" style="flex:1;padding:8px;border:.5px solid var(--bdr2);border-radius:8px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">Owned (${owned.length})</button>`:''}
-      ${sold.length?`<button onclick="showCardsSubview('sold','${name}')" style="flex:1;padding:8px;border:.5px solid var(--bdr2);border-radius:8px;background:var(--b4-bg);color:var(--b4-tx);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">Sold (${sold.length})</button>`:''}
+      ${owned.length?`<button onclick="showCardsSubview('owned','${name}')" style="flex:1;padding:8px;border:.5px solid var(--bdr2);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">Owned (${owned.length})</button>`:''}
+      ${sold.length?`<button onclick="showCardsSubview('sold','${name}')" style="flex:1;padding:8px;border:.5px solid var(--bdr2);border-radius:6px;background:var(--b4-bg);color:var(--b4-tx);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">Sold (${sold.length})</button>`:''}
     </div>
   </div>`;
 
@@ -166,7 +166,7 @@ async function loadModalNotes(name) {
     _pn.total = d.total;
     const n = d.latest && d.latest.note, s = d.latest && d.latest.summary;
     box.innerHTML = (n ? pnToggleRow('Most Recent Note', n.analysis, n.dated, n.title) : '') + (s ? pnToggleRow('Most Recent Summary', s.summary, s.dated, s.title) : '') +
-      (d.total ? `<button class="notes-toggle" id="pn-all" style="width:100%;padding:10px;border:.5px solid var(--bdr2);border-radius:8px;background:var(--surf);margin-bottom:9px" onclick="pnShowAll()"><span class="lbl">All notes</span><span style="float:right;color:var(--tx3)">${d.total} →</span></button><div id="pn-list"></div>` : '');
+      (d.total ? `<button class="notes-toggle" id="pn-all" style="width:100%;padding:10px;border:.5px solid var(--bdr2);border-radius:6px;background:var(--surf);margin-bottom:9px" onclick="pnShowAll()"><span class="lbl">All notes</span><span style="float:right;color:var(--tx3)">${d.total} →</span></button><div id="pn-list"></div>` : '');
     pnSync();
   } catch (e) { const box = document.getElementById('pn-box'); if (box) { box.innerHTML = ''; pnSync(); } }
 }
@@ -208,14 +208,14 @@ function openEditNameModal(itemId, i) {
   modal.id = 'editname-modal';
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
   modal.innerHTML = `
-    <div style="background:var(--surf);border-radius:14px;padding:20px;width:100%;max-width:360px">
+    <div style="background:var(--surf);border-radius:6px;padding:20px;width:100%;max-width:360px">
       <div style="font-size:15px;font-weight:600;margin-bottom:10px">Edit Name</div>
       <textarea class="wl-title" id="wlt-modal-${i}" rows="4" style="width:100%;margin-bottom:12px">${safeTitle}</textarea>
       <div style="display:flex;gap:8px">
         <button onclick="copyText(document.getElementById('wlt-modal-${i}').value, this)"
-          style="flex:1;padding:10px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx2);font-size:14px;cursor:pointer;font-family:inherit">Copy</button>
+          style="flex:1;padding:10px;border-radius:6px;border:.5px solid var(--bdr2);background:none;color:var(--tx2);font-size:14px;cursor:pointer;font-family:inherit">Copy</button>
         <button onclick="saveTitle('${itemId}', document.getElementById('wlt-modal-${i}').value, this)"
-          style="flex:1;padding:10px;border-radius:8px;border:none;background:var(--acc);color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Save</button>
+          style="flex:1;padding:10px;border-radius:6px;border:none;background:var(--acc);color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Save</button>
       </div>
     </div>
   `;
@@ -271,20 +271,20 @@ function showSearchOptionsModal(text, key) {
   modal.id = 'searchopts-modal';
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px';
   modal.innerHTML = `
-    <div style="background:var(--surf);border-radius:14px;padding:20px;width:100%;max-width:320px">
+    <div style="background:var(--surf);border-radius:6px;padding:20px;width:100%;max-width:320px">
       <div style="font-size:15px;font-weight:600;margin-bottom:8px">Search Options</div>
       <div id="so-name" style="font-size:14px;color:var(--tx2);line-height:1.4;margin-bottom:14px;overflow-wrap:anywhere"></div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button onclick="wlOpenSearch('cardladder')"
-          style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">Card Ladder</button>
+          style="padding:12px;border-radius:6px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">Card Ladder</button>
         <button onclick="wlOpenSearch('comc')"
-          style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">COMC</button>
+          style="padding:12px;border-radius:6px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">COMC</button>
         <button onclick="wlOpenSearch('ebay')"
-          style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">eBay Search</button>
+          style="padding:12px;border-radius:6px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">eBay Search</button>
         <button onclick="wlCopyName(this)"
-          style="padding:12px;border-radius:8px;border:.5px solid var(--acc-bdr);background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left">Copy Name</button>
+          style="padding:12px;border-radius:6px;border:.5px solid var(--acc-bdr);background:var(--acc-bg);color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left">Copy Name</button>
         <button onclick="wlEditName()"
-          style="padding:12px;border-radius:8px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">Edit Card Name</button>
+          style="padding:12px;border-radius:6px;border:.5px solid var(--bdr2);background:none;color:var(--tx);font-size:14px;cursor:pointer;font-family:inherit;text-align:left">Edit Card Name</button>
       </div>
     </div>
   `;
@@ -546,7 +546,7 @@ function wlRenderCards() {
     <div id="wl-action-bar" style="display:none;position:sticky;bottom:0;background:var(--surf);border-top:.5px solid var(--bdr2);padding:12px;align-items:center;justify-content:space-between;gap:10px;margin-top:10px">
       <span id="wl-selected-count" style="font-size:13px;color:var(--tx2)">0 selected</span>
       <button id="wl-remove-btn" onclick="removeSelectedFromWatchlist()"
-        style="padding:10px 16px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Remove Selected</button>
+        style="padding:10px 16px;border-radius:6px;border:none;background:#dc2626;color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Remove Selected</button>
     </div>`;
 
   list.innerHTML = cardsHtml + actionBarHtml;

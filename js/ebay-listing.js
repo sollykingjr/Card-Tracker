@@ -182,13 +182,13 @@ function ebayField(label, id, value, opts = {}) {
     return `
       <div style="margin-bottom:12px">
         <div class="sr-rows-title">${label}</div>
-        <textarea id="${id}" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit;resize:vertical">${safeVal}</textarea>
+        <textarea id="${id}" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit;resize:vertical">${safeVal}</textarea>
       </div>`;
   }
   return `
     <div style="margin-bottom:12px">
       <div class="sr-rows-title">${label}</div>
-      <input type="text" id="${id}" value="${safeVal}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit">
+      <input type="text" id="${id}" value="${safeVal}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit">
     </div>`;
 }
 
@@ -239,7 +239,7 @@ function ebayRenderActionFields(l) {
   const now = new Date();
   const min = ebayLocalInputValue(new Date(now.getTime() + 5 * 60 * 1000));
   const max = ebayLocalInputValue(new Date(now.getTime() + EBAY_MAX_SCHEDULE_DAYS * 24 * 60 * 60 * 1000));
-  const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit';
+  const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit';
   return `
     <input type="hidden" id="el-action" value="scheduled">
     <div>
@@ -263,7 +263,7 @@ function ebayPresetValue(day) {
   }
   return ebayLocalInputValue(d);
 }
-const EBAY_SCHED_BTN = 'height:34px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;padding:0 4px';
+const EBAY_SCHED_BTN = 'height:34px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;padding:0 4px';
 function ebayPresetButtons(inputId) {
   return `
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">
@@ -393,7 +393,7 @@ async function ebayOpenListingForm(itemId, keepDraft) {
     <div style="margin-top:12px">
       ${ebayField('Title', 'el-title', l.title)}
       <div style="margin:-6px 0 12px;display:flex;justify-content:flex-end">
-        <button type="button" onclick="ebayOpenTitleEditor('${itemId.replace(/'/g, "\\'")}')" style="padding:5px 10px;border:1px solid var(--acc-bdr);border-radius:8px;background:var(--acc-bg);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Suggest title</button>
+        <button type="button" onclick="ebayOpenTitleEditor('${itemId.replace(/'/g, "\\'")}')" style="padding:5px 10px;border:1px solid var(--acc-bdr);border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Suggest title</button>
       </div>
       ${fpGroup('Listing', `
         ${fpInput('Price $', 'el-price', l.price, 'number', 'placeholder="0.00"')}
@@ -432,10 +432,10 @@ async function ebayOpenListingForm(itemId, keepDraft) {
       ${ebayField('Description', 'el-description', l.description, { type: 'textarea' })}
       <input type="hidden" id="el-isGraded" value="${l.isGraded ? '1' : ''}">
       <button onclick="ebayReviewListing('${itemId.replace(/'/g, "\\'")}')"
-        style="width:100%;height:44px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
+        style="width:100%;height:44px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
         Review
       </button>
-      <button type="button" onclick="draftSaveSingle('${itemId.replace(/'/g, "\\'")}', this, true)" style="width:100%;height:42px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">Save as draft</button>
+      <button type="button" onclick="draftSaveSingle('${itemId.replace(/'/g, "\\'")}', this, true)" style="width:100%;height:42px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">Save as draft</button>
     </div>
   `;
 
@@ -730,7 +730,7 @@ function ebayReviewListing(itemId, useDraft) {
     const src = img(side);
     if (!src) setTimeout(() => ebayScanLoaded(side, false), 0); // indexed, but no photo for this side
     return `
-    <div style="flex:1;aspect-ratio:5/7;border:1px solid var(--bdr2);border-radius:8px;overflow:hidden;background:var(--surf2)">
+    <div style="flex:1;aspect-ratio:5/7;border:1px solid var(--bdr2);border-radius:6px;overflow:hidden;background:var(--surf2)">
       <img id="el-scan-${side}" src="${src}" alt="${side}" style="width:100%;height:100%;object-fit:contain;display:block"
         onload="ebayScanLoaded('${side}', true)" onerror="ebayScanLoaded('${side}', false)">
     </div>`;
@@ -766,10 +766,10 @@ function ebayReviewListing(itemId, useDraft) {
         <div id="el-checks"></div>
       </div>
       <button id="el-publish-btn" onclick="ebayPublishListing()"
-        style="width:100%;height:48px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px">
+        style="width:100%;height:48px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:12px">
         Publish
       </button>
-      <button type="button" onclick="draftSaveSingle('${itemId.replace(/'/g, "\\'")}', this)" style="width:100%;height:42px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">Save as draft</button>
+      <button type="button" onclick="draftSaveSingle('${itemId.replace(/'/g, "\\'")}', this)" style="width:100%;height:42px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">Save as draft</button>
     </div>
   `;
   ebayShowScreen(html);
@@ -827,11 +827,11 @@ function ebayRenderResult(ok, data, httpStatus, networkError) {
       <div style="font-size:15px;color:var(--tx2);margin-top:6px">${ebayEsc(l.title)}</div>
       ${promo}
       <a href="https://www.ebay.com/itm/${encodeURIComponent(data.listingId)}" target="_blank" rel="noopener"
-        style="display:flex;align-items:center;justify-content:center;height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;margin-top:18px">
+        style="display:flex;align-items:center;justify-content:center;height:44px;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;margin-top:18px">
         View on eBay (#${ebayEsc(data.listingId)})
       </a>
       <button onclick="ebayDraft=null;document.getElementById('mcontent').innerHTML=_modalMainHtml;if(typeof ctOpenCardIdx!=='undefined'&&ctOpenCardIdx!==null&&typeof ctRenderTags==='function'){ctRenderTags(ctOpenCardIdx);cardTcgModal(ctOpenCardIdx)}"
-        style="width:100%;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
+        style="width:100%;height:40px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
         Done
       </button>`;
   } else {
@@ -842,11 +842,11 @@ function ebayRenderResult(ok, data, httpStatus, networkError) {
       <div style="font-size:20px;font-weight:700;margin-top:10px;color:var(--tx)">Not published</div>
       <div style="font-size:14px;color:var(--dn);margin-top:8px;line-height:1.4">${ebayEsc(msg)}</div>
       <button onclick="ebayOpenListingForm('${back}', true)"
-        style="width:100%;height:44px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:18px">
+        style="width:100%;height:44px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:18px">
         ← Back to Edit
       </button>
       <button onclick="ebayReviewListing('${back}', true)"
-        style="width:100%;height:40px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
+        style="width:100%;height:40px;border:1px solid var(--bdr2);border-radius:6px;background:var(--surf2);color:var(--tx2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
         Try again
       </button>`;
   }

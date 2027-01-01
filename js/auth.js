@@ -20,13 +20,13 @@
     return asking || (asking = new Promise(resolve => {
       const box = document.createElement('div');
       box.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.75)';
-      box.innerHTML = `<form style="width:100%;max-width:320px;padding:20px;border-radius:12px;background:var(--surf,#1b1b1f);color:var(--tx,#eee);border:1px solid var(--bdr,#333)">
+      box.innerHTML = `<form style="width:100%;max-width:320px;padding:20px;border-radius:6px;background:var(--surf,#1b1b1f);color:var(--tx,#eee);border:1px solid var(--bdr,#333)">
         <div style="font-weight:600;margin-bottom:12px">${wrong ? 'That key didn’t work. Try again' : 'Enter your app key'}</div>
         <input type="text" autocomplete="username" value="Card-Tracker" readonly tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px">
-        <input type="password" autocomplete="current-password" required style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--bdr,#333);background:var(--bg,#111);color:inherit">
+        <input type="password" autocomplete="current-password" required style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:6px;border:1px solid var(--bdr,#333);background:var(--bg,#111);color:inherit">
         <div style="display:flex;gap:8px;margin-top:12px">
-          <button type="button" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--bdr,#333);background:none;color:inherit">Cancel</button>
-          <button type="submit" style="flex:1;padding:10px;border-radius:8px;border:0;background:var(--acc,#3b82f6);color:#fff">Save</button>
+          <button type="button" style="flex:1;padding:10px;border-radius:6px;border:1px solid var(--bdr,#333);background:none;color:inherit">Cancel</button>
+          <button type="submit" style="flex:1;padding:10px;border-radius:6px;border:0;background:var(--acc,#3b82f6);color:#fff">Save</button>
         </div></form>`;
       const done = ok => { box.remove(); asking = null; resolve(ok); };
       box.querySelector('form').onsubmit = e => {

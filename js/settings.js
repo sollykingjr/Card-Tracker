@@ -25,7 +25,7 @@ function renderSettings() {
         <div id="settings-photo-status" style="font-size:12px;color:var(--tx3);margin-bottom:12px">
           Last refreshed: ${settingsFmtDate(idx.builtAt || idx.version)}${counts ? ` · ${counts.withPhoto} of ${counts.cards} cards have photos (${counts.own} your scans, ${counts.comc} COMC, ${counts.missing} none)` : ''}
         </div>
-        <button id="settings-photo-btn" onclick="settingsRefreshPhotos()" style="width:100%;height:44px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Refresh all photos</button>
+        <button id="settings-photo-btn" onclick="settingsRefreshPhotos()" style="width:100%;height:44px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Refresh all photos</button>
       </div>
       <div class="srow" style="margin:0 0 16px">
         <div style="font-size:15px;font-weight:700;color:var(--tx);margin-bottom:4px">eBay connection</div>
@@ -33,7 +33,7 @@ function renderSettings() {
           Reconnect if you get an "eBay connection expired" notification, or after the app asks for new eBay permissions.
           It opens eBay to sign in, then sends you back.
         </div>
-        <a href="#" onclick="connectEbay(event)" style="display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;font-family:inherit">Connect eBay</a>
+        <a href="#" onclick="connectEbay(event)" style="display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;font-family:inherit">Connect eBay</a>
       </div>
     </div>`;
 }

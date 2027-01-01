@@ -62,7 +62,7 @@ function lstHtml(data) {
       const pct = Math.round((now[k] - prev[k]) / prev[k] * 100);
       return `<div style="font-size:11px;color:${pct < 0 ? 'var(--dn)' : 'var(--up)'}">${pct >= 0 ? '+' : ''}${pct}% vs prior 30d</div>`;
     };
-    const box = (label, value, extra) => `<div style="background:var(--surf2);border-radius:10px;padding:8px 10px"><div style="font-size:11px;color:var(--tx3)">${label}</div><div style="font-size:18px;font-weight:800;color:var(--tx)">${value}</div>${extra || ''}</div>`;
+    const box = (label, value, extra) => `<div style="background:var(--surf2);border-radius:6px;padding:8px 10px"><div style="font-size:11px;color:var(--tx3)">${label}</div><div style="font-size:18px;font-weight:800;color:var(--tx)">${value}</div>${extra || ''}</div>`;
     const total = viewDays.reduce((s, d) => s + d.views, 0);
     const complete = data.startDay && viewDays[0].day <= data.startDay;
     html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
