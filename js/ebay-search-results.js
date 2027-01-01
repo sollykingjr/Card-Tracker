@@ -96,9 +96,10 @@ async function initSearchResults() {
       <div class="sr-header">
         <h2 class="sr-title">Search Results</h2>
         <div class="sr-header-btns">
-          <button class="sr-add-group-btn" id="sr-add-section-btn">+ Section</button>
-          <button class="sr-add-group-btn" id="sr-add-group-btn">+ Group</button>
-          <button class="sr-add-btn" id="sr-add-btn">+ Search</button>
+          <button class="sr-add-btn" id="sr-new-btn">+ New</button>
+          <button id="sr-add-btn" hidden></button>
+          <button id="sr-add-group-btn" hidden></button>
+          <button id="sr-add-section-btn" hidden></button>
         </div>
       </div>
       <div id="sr-list"></div>
@@ -321,6 +322,9 @@ async function initSearchResults() {
     </div>
   `;
 
+  document.getElementById('sr-new-btn').onclick = () => srActionSheet('New',
+    [['Search', 'sr-add-btn'], ['Group', 'sr-add-group-btn'], ['Section', 'sr-add-section-btn']]
+      .map(([text, id]) => { const b = document.getElementById(id); b.textContent = text; return b; }));
   document.getElementById('sr-add-btn').onclick = () => openSearchForm();
   document.getElementById('sr-add-group-btn').onclick = () => openGroupForm();
   document.getElementById('sr-add-section-btn').onclick = async () => {
@@ -587,10 +591,8 @@ function wireListEvents() {
     btn.onclick = (e) => {
       e.stopPropagation();
       const id = btn.dataset.id;
-      const dropdown = document.getElementById(`srm-${id}`);
-      const isOpen = dropdown.style.display === 'block';
-      document.querySelectorAll('.sr-menu-dropdown').forEach(d => d.style.display = 'none');
-      dropdown.style.display = isOpen ? 'none' : 'block';
+      const name = btn.closest('.sr-tile-row').querySelector('.sr-tile-name').textContent;
+      srActionSheet(name, [...document.getElementById(`srm-${id}`).querySelectorAll('.sr-menu-item')]);
     };
   });
 
@@ -655,7 +657,7 @@ function wireListEvents() {
     btn.onclick = async (e) => {
       e.stopPropagation();
       const group = srData.groups.find(g => g.id === btn.dataset.id);
-      if (!confirm(`Delete group "${group.label}" and all its searches?`)) return;
+      if (!await srConfirm(`Delete group "${group.label}" and all its searches?`)) return;
       const deleteKeys = [group.digestKey, group.digestKey + '_archive', group.digestKey + '_hourly'];
       srData.groups = srData.groups.filter(g => g.id !== group.id);
       srData.searches = srData.searches.filter(s => s.groupId !== group.id);
@@ -724,7 +726,7 @@ function wireListEvents() {
       e.stopPropagation();
       const section = srData.sections.find(sec => sec.id === btn.dataset.id);
       if (!section) return;
-      if (!confirm(`Delete section "${section.label}"? Its groups/searches will move back to the main list.`)) return;
+      if (!await srConfirm(`Delete section "${section.label}"? Its groups and searches move back to the main list.`)) return;
       srData.groups.forEach(g => { if (g.sectionId === section.id) g.sectionId = null; });
       srData.searches.forEach(s => { if (s.sectionId === section.id) s.sectionId = null; });
       srData.sections = srData.sections.filter(sec => sec.id !== section.id);
@@ -760,7 +762,7 @@ function wireListEvents() {
     btn.onclick = async (e) => {
       e.stopPropagation();
       const search = srData.searches.find(s => s.id === btn.dataset.id);
-      if (!confirm(`Delete "${search.label}"?`)) return;
+      if (!await srConfirm(`Delete "${search.label}"?`)) return;
       const deleteKeys = [search.digestKey, search.digestKey + '_archive', search.digestKey + '_hourly'];
       srData.searches = srData.searches.filter(s => s.id !== search.id);
       await fetch(`${WORKER}/search-alerts`, {
@@ -873,6 +875,46 @@ function openGroupForm(group) {
   }
   srCloseSheet();
   srRefreshRows();
+}
+
+// Pop-up list of actions. Each option presses an existing (hidden) button.
+function srActionSheet(title, items) {
+  const { sheet, close } = fpSheet(title);
+  const box = document.createElement('div');
+  box.className = 'sr-opts';
+  for (const item of items) {
+    const isRun = item.matches('.sr-menu-run, .sr-menu-run-search');
+    const b = fpButton(item.textContent, false, 'sr-opt' + (item.matches('.sr-menu-delete') ? ' excl' : ''), async () => {
+      // Run stays open to show progress until the results load
+      if (isRun) {
+        b.disabled = true;
+        b.textContent = '⏳ Running...';
+        await item.onclick({ stopPropagation() {} });
+        close();
+      } else {
+        close();
+        item.click();
+      }
+    });
+    b.disabled = item.disabled;
+    box.appendChild(b);
+  }
+  sheet.appendChild(box);
+}
+
+// Yes/no box in the same style; resolves false if closed
+function srConfirm(message) {
+  return new Promise(resolve => {
+    let ok = false;
+    const { sheet, close } = fpSheet(message, () => resolve(ok));
+    const box = document.createElement('div');
+    box.className = 'sr-opts';
+    box.append(
+      fpButton('Delete', false, 'sr-opt excl', () => { ok = true; close(); }),
+      fpButton('Cancel', false, 'sr-opt', () => close())
+    );
+    sheet.appendChild(box);
+  });
 }
 
 // Small name box in the same style as the pickers; resolves to the text, or null if closed

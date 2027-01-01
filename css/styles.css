@@ -2107,3 +2107,5 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 /* Collection filters: setting rows */
 .ct-filter-rows { margin-bottom: 16px; }
 .ct-filter-sidebar .ct-filter-rows .sr-row { padding-left: 10px; padding-right: 10px; font-size: 13px; }
+
+.sr-opt:disabled { opacity: .35; cursor: default; }
