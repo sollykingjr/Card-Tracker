@@ -46,45 +46,159 @@ function ebayBuildDefaultListing(c) {
   };
 }
 
+// ── Form rows: tap a row for a small picker, type straight into the others ──
+const FP_SPORTS = ['Baseball', 'Basketball', 'Football', 'Hockey', 'Soccer'];
+
+function fpGroup(title, inner) {
+  return `<div class="sr-rows-title">${title}</div><div class="sr-rows">${inner}</div>`;
+}
+function fpInput(label, id, value, type = 'text', extra = '') {
+  return `<label class="sr-row fp-input"><span>${label}</span><input type="${type}" id="${id}" value="${ebayEsc(value)}" autocomplete="off" ${extra}></label>`;
+}
+function fpRow(label, id, onclick) {
+  return `<button type="button" class="sr-row" data-for="${id}" onclick="${onclick}"><span>${label}</span><span class="sr-row-val"></span></button>`;
+}
+// The hidden select/checkbox holds the value, so the form is read the same way as before
+function fpSelect(label, id, options, value, onchange = '') {
+  return `<div>${fpRow(label, id, `fpOpen('${id}','${label}')`)}<select id="${id}" hidden onchange="${onchange}">${
+    options.map(([v, t]) => `<option value="${v}" ${String(v) === String(value) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+}
+function fpToggle(label, id, checked, onchange = '') {
+  return `<div>${fpRow(label, id, `fpOpen('${id}','${label}')`)}<input type="checkbox" id="${id}" hidden ${checked ? 'checked' : ''} onchange="${onchange}"></div>`;
+}
+function fpSport(id, value) {
+  const v = String(value || '').trim();
+  const known = FP_SPORTS.find(s => s.toLowerCase() === v.toLowerCase());
+  return `<div>${fpRow('Sport', id, `fpOpenSport('${id}')`)}<input type="hidden" id="${id}" value="${ebayEsc(known || v)}"></div>`;
+}
+function fpSchedule(id, inner) {
+  return `<div>${fpRow('Start time', id, `fpOpenPanel('${id}-panel','Start time (max 3 weeks out)')`)}<div hidden><div id="${id}-panel">${inner}</div></div></div>`;
+}
+
+// Writes each row's current value
+function fpRefresh() {
+  document.querySelectorAll('#mcontent .sr-row[data-for]').forEach(row => {
+    const el = document.getElementById(row.dataset.for);
+    if (!el) return;
+    let text, quiet = false;
+    if (el.type === 'checkbox') { text = el.checked ? 'On' : 'Off'; quiet = !el.checked; }
+    else if (el.tagName === 'SELECT') text = el.selectedOptions[0]?.textContent || '';
+    else if (el.type === 'datetime-local') {
+      const d = new Date(el.value);
+      text = isNaN(d) ? 'Choose' : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      quiet = isNaN(d);
+    } else { text = el.value || 'Choose'; quiet = !el.value; }
+    const out = row.lastElementChild;
+    out.textContent = `${text} ›`;
+    out.classList.toggle('quiet', quiet);
+  });
+}
+
+let fpCloseCurrent = null;
+function fpSheet(title, onClose) {
+  if (fpCloseCurrent) fpCloseCurrent();
+  const back = document.createElement('div');
+  back.className = 'sr-sheet-back open fp-back';
+  const sheet = document.createElement('div');
+  sheet.className = 'sr-sheet open';
+  const head = document.createElement('div');
+  head.className = 'sr-sheet-title';
+  head.textContent = title;
+  sheet.appendChild(head);
+  back.appendChild(sheet);
+  document.body.appendChild(back);
+  const close = () => {
+    fpCloseCurrent = null;
+    if (onClose) onClose();
+    back.remove();
+    fpRefresh();
+  };
+  fpCloseCurrent = close;
+  back.onclick = e => { if (e.target === back) close(); };
+  return { sheet, close };
+}
+function fpButton(text, on, cls, onclick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls + (on ? ' on' : '');
+  b.textContent = text;
+  b.onclick = onclick;
+  return b;
+}
+// Picker for a select or an on/off setting
+function fpOpen(id, title) {
+  const el = document.getElementById(id);
+  const isBox = el.type === 'checkbox';
+  const options = isBox ? [['1', 'On'], ['', 'Off']] : [...el.options].map(o => [o.value, o.textContent]);
+  const current = isBox ? (el.checked ? '1' : '') : el.value;
+  const { sheet, close } = fpSheet(title);
+  const box = document.createElement('div');
+  box.className = 'sr-opts';
+  for (const [value, text] of options) {
+    box.appendChild(fpButton(text, value === current, 'sr-opt', () => {
+      if (isBox) el.checked = !!value; else el.value = value;
+      el.dispatchEvent(new Event('change'));
+      close();
+    }));
+  }
+  sheet.appendChild(box);
+}
+// Sport picker: the main sports, or Other with your own text
+function fpOpenSport(id) {
+  const el = document.getElementById(id);
+  const custom = el.value && !FP_SPORTS.includes(el.value);
+  const { sheet, close } = fpSheet('Sport');
+  const box = document.createElement('div');
+  box.className = 'sr-opts';
+  const other = document.createElement('div');
+  other.className = 'fp-other';
+  other.hidden = !custom;
+  const input = document.createElement('input');
+  input.className = 'sr-input';
+  input.placeholder = 'Type the sport';
+  input.value = custom ? el.value : '';
+  const use = () => { if (input.value.trim()) { el.value = input.value.trim(); close(); } };
+  input.onkeydown = e => { if (e.key === 'Enter') use(); };
+  other.append(input, fpButton('Use this sport', false, 'sr-save-btn sr-sheet-done', use));
+  for (const name of FP_SPORTS) box.appendChild(fpButton(name, el.value === name, 'sr-opt', () => { el.value = name; close(); }));
+  box.appendChild(fpButton('Other…', custom, 'sr-opt', () => {
+    other.hidden = false;
+    input.focus();
+  }));
+  sheet.append(box, other);
+}
+// Borrows a block from the form into a picker and puts it back on close
+function fpOpenPanel(panelId, title) {
+  const panel = document.getElementById(panelId);
+  const home = panel.parentElement;
+  const { sheet, close } = fpSheet(title, () => home.appendChild(panel));
+  sheet.appendChild(panel);
+  sheet.appendChild(fpButton('Done', false, 'sr-save-btn sr-sheet-done', close));
+}
+
 function ebayField(label, id, value, opts = {}) {
-  const type = opts.type || 'text';
   const safeVal = (value ?? '').toString().replace(/"/g, '&quot;');
-  if (type === 'textarea') {
+  if (opts.type === 'textarea') {
     return `
       <div style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
+        <div class="sr-rows-title">${label}</div>
         <textarea id="${id}" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit;resize:vertical">${safeVal}</textarea>
-      </div>`;
-  }
-  if (type === 'select') {
-    const options = opts.options.map(o => `<option value="${o}" ${o === value ? 'selected' : ''}>${o}</option>`).join('');
-    return `
-      <div style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
-        <select id="${id}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">${options}</select>
-      </div>`;
-  }
-  if (type === 'checkbox') {
-    return `
-      <div style="margin-bottom:12px;display:flex;align-items:center;gap:8px">
-        <input type="checkbox" id="${id}" ${value ? 'checked' : ''} style="width:16px;height:16px" onchange="${opts.onchange || ''}">
-        <label for="${id}" style="font-size:13px;color:var(--tx)">${label}</label>
       </div>`;
   }
   return `
     <div style="margin-bottom:12px">
-      <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
-      <input type="${type}" id="${id}" value="${safeVal}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">
+      <div class="sr-rows-title">${label}</div>
+      <input type="text" id="${id}" value="${safeVal}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit">
     </div>`;
 }
 
 function ebayRenderOfferFields(l) {
   if (l.format !== 'FixedPrice') return '';
   return `
-    ${ebayField('Allow Offers', 'el-allowOffers', l.allowOffers, { type: 'checkbox', onchange: 'ebayToggleOfferFields()' })}
+    ${fpToggle('Allow offers', 'el-allowOffers', l.allowOffers, 'ebayToggleOfferFields()')}
     <div id="el-offer-fields" style="display:${l.allowOffers ? 'block' : 'none'}">
-      ${ebayField('Auto-Accept Price', 'el-offerAuto', l.offerAuto, { type: 'number' })}
-      ${ebayField('Minimum Offer Price', 'el-offerMin', l.offerMin, { type: 'number' })}
+      ${fpInput('Auto-accept $', 'el-offerAuto', l.offerAuto, 'number', 'placeholder="None"')}
+      ${fpInput('Minimum offer $', 'el-offerMin', l.offerMin, 'number', 'placeholder="None"')}
     </div>`;
 }
 
@@ -105,6 +219,7 @@ function ebayToggleFormatFields() {
     offerMin: document.getElementById('el-offerMin')?.value ?? ''
   };
   offerBlock.innerHTML = format === 'FixedPrice' ? ebayRenderOfferFields(current) : '';
+  fpRefresh();
 }
 
 // ── Live / Scheduled (eBay allows scheduling up to 3 weeks out) ──
@@ -124,12 +239,10 @@ function ebayRenderActionFields(l) {
   const now = new Date();
   const min = ebayLocalInputValue(new Date(now.getTime() + 5 * 60 * 1000));
   const max = ebayLocalInputValue(new Date(now.getTime() + EBAY_MAX_SCHEDULE_DAYS * 24 * 60 * 60 * 1000));
-  const labelStyle = 'font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px';
   const inputStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit';
   return `
     <input type="hidden" id="el-action" value="scheduled">
-    <div style="margin-bottom:12px">
-      <div style="${labelStyle}">Start Time (max 3 weeks out)</div>
+    <div>
       ${ebayPresetButtons('el-schedule')}
       <input type="datetime-local" id="el-schedule" value="${ebayFutureSchedule(l.schedule)}" min="${min}" max="${max}" style="${inputStyle}">
       ${ebayNudgeButtons('el-schedule')}
@@ -269,9 +382,6 @@ async function ebayOpenListingForm(itemId, keepDraft) {
   const l = (keepDraft && ebayDraft && ebayDraft.itemId === itemId) ? ebayDraft.listing : ebayBuildDefaultListing(c);
   if (!l.shippingPolicyId) l.shippingPolicyId = ebayDefaultShippingId();
 
-  const shipOptions = EBAY_SHIPPING_OPTIONS
-    .map(o => `<option value="${o.id}" ${o.id === l.shippingPolicyId ? 'selected' : ''}>${o.label}</option>`).join('');
-
   const html = `
     <div style="position:sticky;top:0;background:var(--bg);padding:10px 0 8px;z-index:10;margin-bottom:6px">
       <button onclick="document.getElementById('mcontent').innerHTML=_modalMainHtml"
@@ -281,58 +391,45 @@ async function ebayOpenListingForm(itemId, keepDraft) {
     </div>
     <div class="section-hdr">List on eBay</div>
     <div style="margin-top:12px">
-      <div style="display:flex;gap:8px;margin-bottom:16px">
-        <button type="button" id="el-type-sports" onclick="ebaySetCardType('sports')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--bdr2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;background:${(l.cardType || 'sports') === 'sports' ? 'var(--acc-bg)' : 'var(--surf2)'};color:${(l.cardType || 'sports') === 'sports' ? 'var(--acc)' : 'var(--tx2)'}">Sports Card</button>
-        <button type="button" id="el-type-tcg" onclick="ebaySetCardType('tcg')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--bdr2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;background:${l.cardType === 'tcg' ? 'var(--acc-bg)' : 'var(--surf2)'};color:${l.cardType === 'tcg' ? 'var(--acc)' : 'var(--tx2)'}">TCG Card</button>
-      </div>
-      <input type="hidden" id="el-cardType" value="${l.cardType || 'sports'}">
       ${ebayField('Title', 'el-title', l.title)}
       <div style="margin:-6px 0 12px;display:flex;justify-content:flex-end">
         <button type="button" onclick="ebayOpenTitleEditor('${itemId.replace(/'/g, "\\'")}')" style="padding:5px 10px;border:1px solid var(--acc-bdr);border-radius:8px;background:var(--acc-bg);color:var(--acc);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">Suggest title</button>
       </div>
-      ${ebayField('Price', 'el-price', l.price, { type: 'number' })}
-      <div style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Format</div>
-        <select id="el-format" onchange="ebayToggleFormatFields()" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">
-          <option value="FixedPrice" ${l.format === 'FixedPrice' ? 'selected' : ''}>FixedPrice</option>
-          <option value="Auction" ${l.format === 'Auction' ? 'selected' : ''}>Auction</option>
-        </select>
-      </div>
-      <div id="el-offer-block">${ebayRenderOfferFields(l)}</div>
-      <div style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Promote % (optional, blank = none)</div>
-        <input type="number" id="el-adRate" value="${l.adRate ?? ''}" min="2" max="100" step="0.1" placeholder="e.g. 2.1" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">
-      </div>
-      ${ebayRenderActionFields(l)}
+      ${fpGroup('Listing', `
+        ${fpInput('Price $', 'el-price', l.price, 'number', 'placeholder="0.00"')}
+        ${fpSelect('Format', 'el-format', [['FixedPrice', 'Fixed price'], ['Auction', 'Auction']], l.format, 'ebayToggleFormatFields()')}
+        <div id="el-offer-block">${ebayRenderOfferFields(l)}</div>
+        ${fpSchedule('el-schedule', ebayRenderActionFields(l))}
+        ${fpInput('Promote %', 'el-adRate', l.adRate ?? '', 'number', 'min="2" max="100" step="0.1" placeholder="None"')}
+        ${fpSelect('Shipping', 'el-shipping', EBAY_SHIPPING_OPTIONS.map(o => [o.id, o.label]), l.shippingPolicyId, "document.getElementById('el-weight-wrap').style.display = this.value === EBAY_BUBBLE_ID ? 'none' : ''")}
+        <div id="el-weight-wrap" style="${l.shippingPolicyId === EBAY_BUBBLE_ID ? 'display:none' : ''}">
+          ${fpSelect('Envelope weight', 'el-weightOz', [1, 2, 3].map(n => [n, `${n} oz`]), l.weightOz || 1)}
+        </div>
+      `)}
+      ${fpGroup('Card', `
+        ${fpSelect('Card type', 'el-cardType', [['sports', 'Sports card'], ['tcg', 'TCG card']], l.cardType || 'sports', 'ebaySetCardType(this.value)')}
+        ${!l.isGraded ? fpSelect('Condition', 'el-condition', ['Near mint or better', 'Excellent', 'Very good', 'Poor'].map(v => [v, v]), l.condition) : ''}
+        <div id="el-sports-fields" style="display:${(l.cardType || 'sports') === 'sports' ? 'block' : 'none'}">
+          ${fpSport('el-sport', l.sport)}
+          ${fpInput('Player', 'el-player', l.player)}
+          ${fpInput('Team', 'el-team', l.team)}
+          ${fpInput('League', 'el-league', l.league)}
+          ${fpSelect('Autographed', 'el-autographed', [['No', 'No'], ['Yes', 'Yes']], l.autographed)}
+        </div>
+        <div id="el-tcg-fields" style="display:${l.cardType === 'tcg' ? 'block' : 'none'}">
+          ${fpSelect('Game', 'el-game', EBAY_TCG_GAMES.map(g => [g, g]), l.game || EBAY_TCG_GAMES[0])}
+        </div>
+        ${fpInput('Manufacturer', 'el-manufacturer', l.manufacturer)}
+        ${fpInput('Year', 'el-season', l.season)}
+        ${fpInput('Parallel', 'el-parallel', l.parallel)}
+        ${fpInput('Set', 'el-set', l.set)}
+        ${fpInput('Card number', 'el-cardNo', l.cardNo)}
+        ${fpInput('Print run /', 'el-printRun', l.printRun)}
+        ${l.isGraded ? fpInput('Grader', 'el-grader', l.grader) : ''}
+        ${l.isGraded ? fpInput('Grade', 'el-grade', l.grade) : ''}
+        ${fpInput('Country', 'el-country', l.country)}
+      `)}
       ${ebayField('Description', 'el-description', l.description, { type: 'textarea' })}
-      ${!l.isGraded ? ebayField('Card Condition', 'el-condition', l.condition, { type: 'select', options: ['Near mint or better', 'Excellent', 'Very good', 'Poor'] }) : ''}
-      <div id="el-sports-fields" style="display:${(l.cardType || 'sports') === 'sports' ? 'block' : 'none'}">
-        ${ebayField('Sport', 'el-sport', l.sport)}
-        ${ebayField('Player', 'el-player', l.player)}
-        ${ebayField('Team', 'el-team', l.team)}
-        ${ebayField('League', 'el-league', l.league)}
-        ${ebayField('Autographed', 'el-autographed', l.autographed, { type: 'select', options: ['No', 'Yes'] })}
-      </div>
-      <div id="el-tcg-fields" style="display:${l.cardType === 'tcg' ? 'block' : 'none'}">
-        ${ebayField('Game', 'el-game', l.game || EBAY_TCG_GAMES[0], { type: 'select', options: EBAY_TCG_GAMES })}
-      </div>
-      ${ebayField('Manufacturer', 'el-manufacturer', l.manufacturer)}
-      ${ebayField('Season / Year', 'el-season', l.season)}
-      ${ebayField('Parallel / Variety', 'el-parallel', l.parallel)}
-      ${ebayField('Set', 'el-set', l.set)}
-      ${ebayField('Card Number', 'el-cardNo', l.cardNo)}
-      ${ebayField('Print Run (serial /X)', 'el-printRun', l.printRun)}
-      ${l.isGraded ? ebayField('Grader', 'el-grader', l.grader) : ''}
-      ${l.isGraded ? ebayField('Grade', 'el-grade', l.grade) : ''}
-      ${ebayField('Country of Origin', 'el-country', l.country)}
-      <div style="margin-bottom:12px">
-        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Shipping Policy</div>
-        <select id="el-shipping" onchange="document.getElementById('el-weight-wrap').style.display = this.value === EBAY_BUBBLE_ID ? 'none' : ''" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">${shipOptions}</select>
-      </div>
-      <div id="el-weight-wrap" style="margin-bottom:12px;${l.shippingPolicyId === EBAY_BUBBLE_ID ? 'display:none' : ''}">
-        <div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Envelope Weight</div>
-        <select id="el-weightOz" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:13px;font-family:inherit">${[1, 2, 3].map(n => `<option value="${n}" ${String(n) === String(l.weightOz || 1) ? 'selected' : ''}>${n} oz</option>`).join('')}</select>
-      </div>
       <input type="hidden" id="el-isGraded" value="${l.isGraded ? '1' : ''}">
       <button onclick="ebayReviewListing('${itemId.replace(/'/g, "\\'")}')"
         style="width:100%;height:44px;border:none;border-radius:10px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px">
@@ -343,6 +440,7 @@ async function ebayOpenListingForm(itemId, keepDraft) {
   `;
 
   ebayShowScreen(html);
+  fpRefresh();
 }
 
 // Title editor: same chips / Suggested cleanup as the site searches, applied to the listing title.
@@ -363,15 +461,8 @@ function ebayOpenTitleEditor(itemId) {
 }
 
 function ebaySetCardType(type) {
-  document.getElementById('el-cardType').value = type;
   document.getElementById('el-sports-fields').style.display = type === 'sports' ? 'block' : 'none';
   document.getElementById('el-tcg-fields').style.display = type === 'tcg' ? 'block' : 'none';
-  const sportsBtn = document.getElementById('el-type-sports');
-  const tcgBtn = document.getElementById('el-type-tcg');
-  sportsBtn.style.background = type === 'sports' ? 'var(--acc-bg)' : 'var(--surf2)';
-  sportsBtn.style.color = type === 'sports' ? 'var(--acc)' : 'var(--tx2)';
-  tcgBtn.style.background = type === 'tcg' ? 'var(--acc-bg)' : 'var(--surf2)';
-  tcgBtn.style.color = type === 'tcg' ? 'var(--acc)' : 'var(--tx2)';
 }
 
 function ebayCollectForm(itemId) {

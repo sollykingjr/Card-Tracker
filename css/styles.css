@@ -2031,14 +2031,11 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .sr-sheet-back { display: none; position: fixed; inset: 0; z-index: 1001; background: rgba(5,8,15,0.7); }
 .sr-sheet-back.open { display: block; }
 .sr-sheet {
-  display: none; position: absolute; left: 0; right: 0; bottom: 0;
-  max-width: 480px; max-height: 75vh; overflow-y: auto; margin: 0 auto;
-  background: var(--surf); border: 1px solid var(--bdr2); border-radius: 18px 18px 0 0;
-  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  display: none; position: absolute; top: 12vh; left: 12px; right: 12px;
+  max-width: 480px; max-height: 76vh; overflow-y: auto; margin: 0 auto;
+  background: var(--surf); border: 1px solid var(--bdr2); border-radius: 16px; padding: 16px;
 }
 .sr-sheet.open { display: block; }
-/* Pickers with text boxes sit near the top so the phone keyboard doesn't cover them */
-.sr-sheet-top { top: 12vh; bottom: auto; left: 12px; right: 12px; border-radius: 16px; padding-bottom: 16px; }
 .sr-sheet-title { font-size: 15px; font-weight: 700; color: var(--tx); margin-bottom: 12px; }
 .sr-sheet-src { display: none; }
 .sr-sheet-pick .sr-form-label, .sr-sheet-pick .sr-form-section { display: none; }
@@ -2051,3 +2048,14 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .sr-opt.on { background: var(--acc-bg); color: var(--acc); border-color: var(--acc-bdr); }
 .sr-sheet-body .sr-chip-row { justify-content: flex-start; }
 .sr-sheet-done { width: 100%; margin-top: 12px; flex: none; }
+
+.fp-back { z-index: 5000; }
+.fp-input { cursor: text; }
+.fp-input input {
+  flex: 1; min-width: 0; height: 44px; border: 0; background: transparent;
+  color: var(--acc); font-family: inherit; font-size: 16px; font-weight: 600; text-align: right;
+}
+.fp-input input::placeholder { color: var(--tx3); font-weight: 500; }
+.fp-input:focus-within { background: var(--acc-bg); }
+.fp-other { margin-top: 10px; }
+.sr-sheet .sr-save-btn.sr-sheet-done { height: 44px; }

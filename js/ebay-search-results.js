@@ -1119,7 +1119,7 @@ function srBuildFormRows() {
       box.appendChild(btn);
 
       const sheet = document.createElement('div');
-      sheet.className = 'sr-sheet' + (def.pick ? '' : ' sr-sheet-top');
+      sheet.className = 'sr-sheet';
       const st = document.createElement('div');
       st.className = 'sr-sheet-title';
       st.textContent = def.label;

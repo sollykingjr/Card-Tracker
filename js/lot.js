@@ -159,22 +159,22 @@ function lotOpen() {
   const f = lotDraft.form, max = lotCapacity(list.length), pages = lotPageCount(list.length);
   const label = t => `<div style="font-size:11px;color:var(--tx3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 4px">${t}</div>`;
   const inp = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bdr2);border-radius:8px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit';
-  const opt = (v, t, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
   ebayShowScreen(`
     <div class="section-hdr">Create Lot (${list.length} cards)</div>
     ${label('Title')}<input id="lot-title" maxlength="80" style="${inp}" value="${lotEsc(f.title)}">
-    ${label('Price')}<input id="lot-price" type="number" step="0.01" min="0" style="${inp}" value="${lotEsc(f.price)}">
-    ${label('Shipping')}<select id="lot-shipping" style="${inp}">${opt(LOT_PWE, 'PWE (up to 15 cards, $20 or less)', f.shippingPolicyId)}${opt(LOT_BUBBLE, 'Bubble mailer', f.shippingPolicyId)}</select>
-    ${label('Format')}<select id="lot-format" style="${inp}">${opt('FixedPrice', 'Fixed price', f.format)}${opt('Auction', 'Auction (7 days)', f.format)}</select>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--tx)"><input id="lot-offers" type="checkbox" ${f.allowOffers ? 'checked' : ''}> Allow offers (fixed price only)</label>
-    ${label('Start Time (max 3 weeks out)')}
-    <div>
-      ${ebayPresetButtons('lot-schedule')}
-      <input id="lot-schedule" type="datetime-local" style="${inp}" value="${f.schedule}">
-      ${ebayNudgeButtons('lot-schedule')}
-    </div>
-    ${label('Promote % (blank = none)')}<input id="lot-adrate" type="number" step="0.1" min="2" style="${inp}" value="${lotEsc(f.adRate)}">
-    ${label('Sport')}<input id="lot-sport" style="${inp}" value="${lotEsc(f.sport)}">
+    ${fpGroup('Listing', `
+      ${fpInput('Price $', 'lot-price', f.price, 'number', 'step="0.01" min="0" placeholder="0.00"')}
+      ${fpSelect('Shipping', 'lot-shipping', [[LOT_PWE, 'PWE (≤15 cards, $20)'], [LOT_BUBBLE, 'Bubble mailer']], f.shippingPolicyId)}
+      ${fpSelect('Format', 'lot-format', [['FixedPrice', 'Fixed price'], ['Auction', 'Auction (7 days)']], f.format)}
+      ${fpToggle('Allow offers', 'lot-offers', f.allowOffers)}
+      ${fpSchedule('lot-schedule', `
+        ${ebayPresetButtons('lot-schedule')}
+        <input id="lot-schedule" type="datetime-local" style="${inp}" value="${f.schedule}">
+        ${ebayNudgeButtons('lot-schedule')}
+      `)}
+      ${fpInput('Promote %', 'lot-adrate', f.adRate, 'number', 'step="0.1" min="2" placeholder="None"')}
+      ${fpSport('lot-sport', f.sport)}
+    `)}
     ${label('Description')}<textarea id="lot-desc" rows="6" style="${inp}">${lotEsc(f.description)}</textarea>
     ${label(`Cards, in photo order · individual photos (<span id="lot-count">${lotDraft.picks.size}</span> of ${max})`)}
     <div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Drag ≡ to reorder. ${pages} group photos show every card front and back.${max < list.length ? ' Tick the cards that also get their own front and back.' : ' Every card also gets its own front and back.'}</div>
@@ -192,6 +192,7 @@ function lotOpen() {
     <div id="lot-found"></div>
     <div id="lot-error" style="color:var(--dn);font-size:13px;margin-top:8px"></div>
     <button style="${LOT_MAIN}" onclick="lotBuild(this)">Build photos &amp; review</button>`);
+  fpRefresh();
 }
 
 function lotPick(id, box) {
