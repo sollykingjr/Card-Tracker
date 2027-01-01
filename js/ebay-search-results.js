@@ -1183,6 +1183,7 @@ function srStarMatch(title, mode) {
 }
 async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
   srSeller = { sel: new Set(), text: '' };
+  srRenderedItems = [];
   const root = document.getElementById('sr-root');
   const key = digestKey + '_archive';
 
@@ -1274,13 +1275,23 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
 
   document.getElementById('sr-mark-seen-btn').onclick = async (e) => {
     const btn = e.currentTarget;
+    // With Stars, a seller or search text filtering the list, only the listings it shows are marked
+    const filtered = !!(srStarMode || srSeller.sel.size || srSeller.text || filterText);
+    const targets = filtered ? srRenderedItems.filter(i => !i.seen) : allItems;
+    if (filtered && targets.length === 0) {
+      btn.textContent = 'Nothing to mark';
+      setTimeout(() => { btn.textContent = 'Mark All Seen'; }, 1400);
+      return;
+    }
+    const seenUrls = targets.map(i => i.url);
+    const byUrl = filtered || !!searchIdFilter;
     btn.disabled = true;
     let res;
     try {
-      res = await fetch(`${WORKER}/${searchIdFilter ? 'mark-seen-urls' : 'mark-seen'}`, {
+      res = await fetch(`${WORKER}/${byUrl ? 'mark-seen-urls' : 'mark-seen'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
-        body: JSON.stringify(searchIdFilter ? { key, urls: allItems.map(i => i.url) } : { key })
+        body: JSON.stringify(byUrl ? { key, urls: seenUrls } : { key })
       });
     } catch (err) {}
     // Stay on the listings if the save didn't go through
@@ -1293,7 +1304,6 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
 
     // Sync seen to counterpart Today key by URL overlap
     const otherKey = key.replace('_archive', '');
-    const seenUrls = allItems.map(i => i.url);
     try {
       await fetch(`${WORKER}/mark-seen-urls`, {
         method: 'POST',
@@ -1301,6 +1311,19 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
         body: JSON.stringify({ key: otherKey, urls: seenUrls })
       });
     } catch(e) {}
+
+    // Filtered: stay here so the rest are still one tap away
+    if (filtered) {
+      const done = new Set(seenUrls);
+      allItems = allItems.map(item => done.has(item.url) ? { ...item, seen: true } : item);
+      btn.disabled = false;
+      if (!btn.isConnected) return;
+      updateDigestCount(allItems, showAll);
+      renderDigestItems(allItems, sortMode, filterText, key, showAll);
+      btn.textContent = `✓ ${seenUrls.length} marked seen`;
+      setTimeout(() => { btn.textContent = 'Mark All Seen'; }, 1400);
+      return;
+    }
 
     // Back to the main list, unless you already left this page while it was saving
     if (btn.isConnected) await backToMain();
