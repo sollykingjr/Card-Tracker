@@ -2072,3 +2072,4 @@ textarea.intake-in { min-height: 52px; resize: vertical; }
 .sr-sheet-body .sr-chip-btn { min-height: 44px; border-radius: 12px; font-size: 14px; flex: 1 1 auto; }
 .sr-sheet-body .sr-form-row, .sr-sheet-body .sr-seller-row { flex-wrap: wrap; }
 .sr-sheet-body .sr-seller-row .sr-input { height: 44px; }
+.sr-bar-wide { grid-column: 1 / -1; }

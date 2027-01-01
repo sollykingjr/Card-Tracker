@@ -121,9 +121,6 @@ function renderEbayListings() {
     if (l.source) srcCounts[l.source]++;
   }
   const hasSource = emlListings.some(l => l.source);
-  const srcSeg = (key, label) => `<button onclick="emlSetSource('${key}')" style="flex:1;height:34px;border:1px solid ${emlSource === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlSource === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlSource === key ? 'var(--acc)' : 'var(--tx2)'};font-size:12px;padding:0 2px;font-weight:700;cursor:pointer;font-family:inherit">${label} ${key === 'all' ? srcCounts.app + srcCounts.trading : srcCounts[key]}</button>`;
-  const seg = (key, label) => `<button onclick="emlSetFilter('${key}')" style="flex:1;height:34px;border:1px solid ${emlFilter === key ? 'var(--acc-bdr)' : 'var(--bdr2)'};border-radius:9px;background:${emlFilter === key ? 'var(--acc-bg)' : 'var(--surf2)'};color:${emlFilter === key ? 'var(--acc)' : 'var(--tx2)'};font-size:12px;padding:0 2px;white-space:nowrap;font-weight:700;cursor:pointer;font-family:inherit">${label} ${key === 'drafts' ? drafts.length : counts[key] || 0}</button>`;
-
   const onDrafts = emlFilter === 'drafts';
   counts.stale = emlListings.filter(l => (emlSource === 'all' || l.source === emlSource) && emlIsStale(l)).length;
   const shown = emlShown();
@@ -135,6 +132,14 @@ function renderEbayListings() {
   else body = shown.map(emlRowHtml).join('');
 
   const searchVal = emlEsc(emlQuery);
+  // One button per control, showing its current value
+  const bar = (label, value, quiet, onclick, wide) => `<button type="button" class="sr-row${wide ? ' sr-bar-wide' : ''}" onclick="${onclick}"><span>${label}</span><span class="sr-row-val${quiet ? ' quiet' : ''}">${value} ›</span></button>`;
+  const showValue = emlFilter === 'drafts' ? `Drafts ${drafts.length}` : `${EML_FILTERS[emlFilter]} ${counts[emlFilter] || 0}`;
+  const controls = `<div class="sr-bar" style="margin-bottom:8px">
+    ${bar('Show', showValue, emlFilter === 'all', 'emlPickFilter()', onDrafts)}
+    ${onDrafts ? '' : bar('Sort', EML_SORTS[emlSort][0].replace(' order', ''), !emlSort, 'emlPickSort()')}
+    ${hasSource && !onDrafts ? bar('Posted via', EML_SOURCES[emlSource], emlSource === 'all', 'emlPickSource()', true) : ''}
+  </div>`;
   root.innerHTML = `
     <div style="max-width:760px;margin:0 auto;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px">
@@ -145,11 +150,9 @@ function renderEbayListings() {
       ${emlError && emlLoaded ? `<div style="font-size:12px;color:var(--dn);margin-bottom:8px">Refresh failed: ${emlEsc(emlError)}</div>` : ''}
       <input id="eml-search" type="search" placeholder="Search title, Item ID or listing #" value="${searchVal}" oninput="emlOnSearch(this.value)"
         style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--bdr2);border-radius:10px;background:var(--surf2);color:var(--tx);font-size:16px;font-family:inherit;margin-bottom:10px">
-      <div style="display:flex;gap:6px;margin-bottom:6px">${seg('all', 'All')}${seg('active', 'Live')}${seg('scheduled', 'Scheduled')}${seg('drafts', 'Drafts')}${seg('stale', 'Stale')}</div>
+      ${controls}
       ${emlFilter === 'stale' ? '<div style="font-size:11px;color:var(--tx3);margin-bottom:6px">Listed 45+ days, no views in 30 days, 1 watcher or fewer</div>' : ''}
-      ${hasSource && !onDrafts ? `<div style="display:flex;gap:6px;margin-bottom:6px">${srcSeg('all', 'All')}${srcSeg('app', 'Posted via App')}${srcSeg('trading', 'Posted via Seller Hub')}</div>` : ''}
       ${emlFetchedAt && !onDrafts ? `<div style="font-size:11px;color:var(--tx3);margin-bottom:10px">Updated ${emlFmtTime(emlFetchedAt)}</div>` : ''}
-      ${!onDrafts ? `<select aria-label="Sort" onchange="emlSetSort(this.value)" style="width:100%;box-sizing:border-box;height:36px;padding:0 10px;border:1px solid var(--bdr2);border-radius:9px;background:var(--surf2);color:var(--tx);font-size:14px;font-family:inherit;margin-bottom:10px">${Object.entries(EML_SORTS).map(([k, [label]]) => `<option value="${k}" ${k === emlSort ? 'selected' : ''}>${k ? 'Sort: ' : ''}${label}</option>`).join('')}</select>` : ''}
       <div id="eml-list">${body}</div>
     </div>`;
 }
@@ -182,10 +185,30 @@ function emlSourceBadge(src) {
   return `<span style="display:inline-block;padding:1px 6px;margin-right:6px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.03em;border:1px solid ${app ? 'var(--acc-bdr)' : 'var(--bdr2)'};background:${app ? 'var(--acc-bg)' : 'var(--surf2)'};color:${app ? 'var(--acc)' : 'var(--tx2)'}">${app ? 'APP' : 'SELLER HUB'}</span>`;
 }
 
-// Tapping the selected one again turns it off.
-function emlSetSource(src) {
-  emlSource = emlSource === src ? 'all' : src;   // 'all' just stays 'all'
-  renderEbayListings();
+const EML_FILTERS = { all: 'All', active: 'Live', scheduled: 'Scheduled', drafts: 'Drafts', stale: 'Stale' };
+const EML_SOURCES = { all: 'Anywhere', app: 'App', trading: 'Seller Hub' };
+
+function emlPick(title, options, current, onPick) {
+  const { sheet, close } = fpSheet(title);
+  const box = document.createElement('div');
+  box.className = 'sr-opts';
+  for (const [value, text] of options) box.appendChild(fpButton(text, value === current, 'sr-opt', () => { close(); onPick(value); }));
+  sheet.appendChild(box);
+}
+function emlPickFilter() {
+  const inSource = emlListings.filter(l => emlSource === 'all' || l.source === emlSource);
+  const count = k => k === 'drafts' ? drafts.length : k === 'all' ? inSource.length
+    : k === 'stale' ? inSource.filter(emlIsStale).length : inSource.filter(l => l.status === k).length;
+  emlPick('Show', Object.entries(EML_FILTERS).map(([k, label]) => [k, `${label} (${count(k)})`]), emlFilter, emlSetFilter);
+}
+function emlPickSort() {
+  emlPick('Sort', Object.entries(EML_SORTS).map(([k, [label]]) => [k, label]), emlSort, emlSetSort);
+}
+function emlPickSource() {
+  const inFilter = emlListings.filter(emlInFilter);
+  const count = k => inFilter.filter(l => k === 'all' ? !!l.source : l.source === k).length;
+  emlPick('Posted via', Object.entries(EML_SOURCES).map(([k, label]) => [k, `${label} (${count(k)})`]), emlSource,
+    v => { emlSource = v; renderEbayListings(); });
 }
 
 function emlSetFilter(f) {
