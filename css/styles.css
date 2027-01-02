@@ -2159,3 +2159,7 @@ button.ct-grow { cursor: pointer; }
   body.on-home { padding-top: 0; }
   body.on-home .top-tabs { display: none; }
 }
+
+/* Unread marker on a closed Search Results section */
+.sr-section-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); flex-shrink: 0; }
+.sr-section-chevron.open ~ .sr-section-dot { display: none; }

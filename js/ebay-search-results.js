@@ -498,6 +498,7 @@ function renderSectionTile(section, idx, len) {
       <div class="sr-tile-row">
         <button class="sr-section-chevron ${section.expanded ? 'open' : ''}" data-section-id="${section.id}">${section.expanded ? '▾' : '▸'}</button>
         <div class="sr-tile-name sr-section-name">${section.label}</div>
+        <span class="sr-section-dot" id="sr-dot-${section.id}" title="Unread listings" hidden></span>
         <div class="sr-menu-wrap">
           <button class="sr-menu-btn" data-id="${section.id}" data-type="section">···</button>
           <div class="sr-menu-dropdown" id="srm-${section.id}" style="display:none">
@@ -555,7 +556,13 @@ async function renderList() {
       const res = await fetch(`${WORKER}/player-digest-json?key=${key}_archive`);
       const data = await res.json();
       const items = data.items || [];
-      setBadge(document.getElementById(`sr-badge-${type}-${id}`), items.filter(i => !i.seen).length);
+      const unseen = items.filter(i => !i.seen).length;
+      setBadge(document.getElementById(`sr-badge-${type}-${id}`), unseen);
+
+      // Mark the section holding it, so a closed section still shows there's something unread
+      const owner = (type === 'group' ? srData.groups : srData.searches).find(o => o.id === id);
+      const dot = owner?.sectionId && document.getElementById(`sr-dot-${owner.sectionId}`);
+      if (dot && unseen) dot.hidden = false;
 
       if (type === 'group') {
         const bySearch = {};
