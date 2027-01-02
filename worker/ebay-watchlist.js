@@ -148,7 +148,7 @@ export async function fetchWatchlistFromEbay(env) {
         currency: get('CurrencyID'),
         image: galleryMatch ? galleryMatch[1] : null,
         listingType,
-        isAuction: listingType === 'Chinese',
+        isAuction: ['Auction', 'Chinese', 'AuctionWithBIN'].includes(listingType), // this call says 'Auction'
         seller: sellerMatch ? sellerMatch[1].trim() : null,
         bidCount: parseInt(get('BidCount'), 10) || 0,
       });

@@ -77,7 +77,7 @@ function homeRenderAuctions() {
   const box = document.getElementById('auction-banner');
   if (!box) return;
   const left = homeWatchItems
-    .filter(i => i.isAuction && i.endTime)
+    .filter(i => wlIsAuction(i) && i.endTime) // by eBay's listing type, same as the Watchlist tab
     .map(i => new Date(i.endTime).getTime() - Date.now())
     .filter(ms => ms > 0);
   let n = left.filter(ms => ms <= 3600000).length;
