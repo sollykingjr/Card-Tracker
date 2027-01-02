@@ -1,4 +1,5 @@
 // ── search-alerts.js — eBay search building, cron jobs, digests, run/mark-seen
+import { notify } from './web-push.js';
 import { notifyCronFailure } from './misc.js';
 import { loadPlayerKeys, filterByPlayers, playerPushMessage, PUSH_DEFAULT } from './watch-players.js';
 import { keywordPushItems, keywordPushMessage } from './push-keywords.js';
@@ -260,18 +261,12 @@ export async function checkPlayerSearches(env) {
     // Only listings from searches that notify are counted and named
     const announce = dedupeNewItems(digestItems, keywordPushItems(groupMapped.filter(i => wantsPush(group, data.searches, i.searchId)), group, data.searches));
     if (hour >= 7 && hour < 22 && announce.length > 0) {
-      await fetch('https://api.pushover.net/1/messages.json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: env.PUSHOVER_TOKEN,
-          user: env.PUSHOVER_USER,
+      await notify(env, {
           title: `🔍 ${group.label}: ${announce.length} new listing${announce.length !== 1 ? 's' : ''}`,
           message: await pushMessage(env, group, announce, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
           url_title: 'View in App'
-        })
-      });
+        });
     }
   }
 
@@ -338,18 +333,12 @@ for (const search of searches) {
     const withinHours = hour >= 7 && hour < 22;
     const announce = keywordPushItems(newMapped, search, data.searches);
     if (search.notify !== false && withinHours && announce.length > 0) {
-      await fetch('https://api.pushover.net/1/messages.json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: env.PUSHOVER_TOKEN,
-          user: env.PUSHOVER_USER,
+      await notify(env, {
           title: `🔍 ${search.label}: ${announce.length} new listing${announce.length !== 1 ? 's' : ''}`,
           message: await pushMessage(env, search, announce, data.searches),
           url: `https://sollykingjr.github.io/Card-Tracker?digest=${search.digestKey}`,
           url_title: 'View in App'
-        })
-      });
+        });
     }
 
     // Daily digest
@@ -445,16 +434,10 @@ export async function checkNightlySearches(env) {
       page++;
     }
     if (hitLimit) {
-      await fetch('https://api.pushover.net/1/messages.json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: env.PUSHOVER_TOKEN,
-          user: env.PUSHOVER_USER,
+      await notify(env, {
           title: `⚠️ ${search.label} hit 15 page limit`,
-          message: 'Some listings may be missing. Consider narrowing the search.',
-        })
-      });
+          message: 'Some listings may be missing. Consider narrowing the search.'
+        });
     }
 
       if (search.prospectList) newItems = filterFirstAutos(newItems, firstAutoMap);
@@ -523,16 +506,10 @@ export async function checkNightlySearches(env) {
       page++;
     }
     if (hitLimit) {
-      await fetch('https://api.pushover.net/1/messages.json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token: env.PUSHOVER_TOKEN,
-          user: env.PUSHOVER_USER,
+      await notify(env, {
           title: `⚠️ ${search.label} hit 15 page limit`,
-          message: 'Some listings may be missing. Consider narrowing the search.',
-        })
-      });
+          message: 'Some listings may be missing. Consider narrowing the search.'
+        });
     }
 
     if (search.prospectList) items = filterFirstAutos(items, firstAutoMap);
@@ -589,18 +566,12 @@ export async function sendPlayerDigestNotification(env) {
     if (items.length === 0) continue;
     const unseen = keywordPushItems(items.filter(i => !i.seen && (group.schedule !== 'per_search' || wantsPush(group, data.searches, i.searchId))), group, data.searches);
     if (unseen.length === 0) continue;
-    await fetch('https://api.pushover.net/1/messages.json', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token: env.PUSHOVER_TOKEN,
-        user: env.PUSHOVER_USER,
+    await notify(env, {
         title: `🔍 ${group.label}: ${unseen.length} new listing${unseen.length !== 1 ? 's' : ''} overnight`,
         message: await pushMessage(env, group, unseen, data.searches),
         url: `https://sollykingjr.github.io/Card-Tracker?digest=${group.digestKey}`,
         url_title: 'View in App'
-      })
-    });
+        });
   }
 
   // Send for standalone searches
@@ -610,18 +581,12 @@ export async function sendPlayerDigestNotification(env) {
     if (items.length === 0) continue;
     const unseen = keywordPushItems(items.filter(i => !i.seen), search, data.searches);
     if (unseen.length === 0) continue;
-    await fetch('https://api.pushover.net/1/messages.json', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token: env.PUSHOVER_TOKEN,
-        user: env.PUSHOVER_USER,
+    await notify(env, {
         title: `🔍 ${search.label}: ${unseen.length} new listing${unseen.length !== 1 ? 's' : ''} overnight`,
         message: await pushMessage(env, search, unseen, data.searches),
         url: `https://sollykingjr.github.io/Card-Tracker?digest=${search.digestKey}`,
         url_title: 'View in App'
-      })
-    });
+        });
   }
 }
 

@@ -1,5 +1,6 @@
 // ── prospects.js — prospect-analytics posts: paste/email in → Claude extracts → review → D1.
 // Nothing is written to the prospect tables until a post is confirmed. The full original text is always kept.
+import { notify } from './web-push.js';
 import { refreshCurrent, setGraduated, listCurrent, listPriceHistory, listHotSheet, listBuyList, listRecentEvList } from './prospect-current.js';
 const DEFAULT_MODEL = 'claude-haiku-5-5';   // one setting: switch to 'claude-sonnet-5-5' (env PROSPECT_MODEL) if screenshots misread
 const MAX_TEXT = 120000;
@@ -437,11 +438,8 @@ export async function notifyNewPost(env, extraction, matches = [], doFetch = fet
     const players = extraction.players || [], withNotes = players.filter(p => p.take).length;
     const warns = reviewFlags(extraction, { knownLists: await knownListNames(env), matches }).filter(f => f.level === 'warn').length;
     const message = `${players.length} player${players.length === 1 ? '' : 's'} · ${withNotes} with analysis${warns ? ` · ${warns} thing${warns === 1 ? '' : 's'} to check` : ' · checks passed'}`;
-    const res = await doFetch('https://api.pushover.net/1/messages.json', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({ token: env.PUSHOVER_TOKEN, user: env.PUSHOVER_USER, title: `New prospect post: ${extraction.title || 'Untitled'}`.slice(0, 250), message,
-        url: env.APP_URL || 'https://sollykingjr.github.io/Card-Tracker/', url_title: 'Review in Card Tracker' })
-    });
+    const res = await notify(env, { title: `New prospect post: ${extraction.title || 'Untitled'}`.slice(0, 250), message,
+      url: env.APP_URL || 'https://sollykingjr.github.io/Card-Tracker/', url_title: 'Review in Card Tracker' }, doFetch, { signal: AbortSignal.timeout(5000) });
     return res.ok;
   } catch { return false; }
 }

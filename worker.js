@@ -24,6 +24,7 @@ import { lotSaleInfo } from './worker/lots.js';
 import { handleLotPublish, handleLotFeePreview, handleLotImageUpload, handleLotImage } from './worker/lot-publish.js';
 import { handleEbayMyListings, handleEbayListingDetail, handleEbayListingUpdate, handleEbayListingEnd } from './worker/ebay-listings.js';
 import { handleCardDb, runCardSyncJobs, runBackupJob } from './worker/card-db.js';
+import { handleWebPush } from './worker/web-push.js';
 import { handleProspects } from './worker/prospects.js';
 import { handleWatchSettings } from './worker/prospect-watch.js';
 import { handleComcPicks } from './worker/comc-picks.js';
@@ -193,6 +194,7 @@ export default {
     if (path === '/ebay-listing-end' && request.method === 'POST') return handleEbayListingEnd(request, env, cors);
     if (path === '/rate-limit-check' && request.method === 'GET') return handleRateLimitCheck(env, cors);
     if (path === '/mi-test' && request.method === 'GET') return handleMarketplaceInsightsTest(env, cors);
+    if (path.startsWith('/push-')) return handleWebPush(request, env, cors);
     const prospectRes = await handleProspects(request, env, cors);
     if (prospectRes) return prospectRes;
     const cardDbRes = await handleCardDb(request, env, cors);

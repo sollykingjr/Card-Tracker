@@ -1,3 +1,4 @@
+import { notify } from './web-push.js';
 // ── misc.js — cron alerting, daily stats, promotions test, search-builder data
 
 export async function handleMarketplaceInsightsTest(env, cors) {
@@ -61,16 +62,10 @@ export async function notifyCronFailure(env, jobName, message) {
   const alreadyAlerted = await env.CACHE.get(throttleKey);
   if (alreadyAlerted) return;
   await env.CACHE.put(throttleKey, '1', { expirationTtl: 21600 }); // 6 hours
-  await fetch('https://api.pushover.net/1/messages.json', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      token: env.PUSHOVER_TOKEN,
-      user: env.PUSHOVER_USER,
+  await notify(env, {
       title: `⚠️ Cron failure: ${jobName}`,
-      message: message || 'Check Cloudflare Worker logs for details.',
-    })
-  });
+      message: message || 'Check Cloudflare Worker logs for details.'
+        });
 }
 
 // ── [9] handleSbData ─────────────────────────────────────────────────────────
@@ -267,16 +262,10 @@ export async function handleDailyStats(env, cors) {
 }
 // ── [12] sendDailyStatsNotification ──────────────────────────────────────────
 export async function sendDailyStatsNotification(env) {
-  await fetch('https://api.pushover.net/1/messages.json', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      token: env.PUSHOVER_TOKEN,
-      user: env.PUSHOVER_USER,
+  await notify(env, {
       message: 'Tap to view your prospects\' stats from last night.',
       title: '📊 Daily Prospect Stats',
       url: 'https://card-app.maxcsolomon.workers.dev/daily-stats',
       url_title: 'View Stats'
-    })
-  });
+        });
 }

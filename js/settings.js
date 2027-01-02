@@ -16,6 +16,15 @@ function renderSettings() {
     <div style="max-width:640px;margin:0 auto;padding:16px">
       <div class="mname" style="font-size:20px;margin-bottom:16px">Settings</div>
       <div class="srow" style="margin:0 0 16px">
+        <div style="font-size:15px;font-weight:700;color:var(--tx);margin-bottom:4px">Notifications</div>
+        <div style="font-size:13px;color:var(--tx2);line-height:1.5;margin-bottom:12px">
+          The same alerts Pushover sends, from Card Tracker itself. Tapping one opens the app.
+        </div>
+        <div id="settings-notify-status" style="font-size:12px;color:var(--tx3);margin-bottom:12px">Checking…</div>
+        <button id="settings-notify-btn" onclick="notifyToggle()" style="width:100%;height:44px;border:none;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Turn on notifications</button>
+        <button id="settings-notify-test" onclick="notifyTest()" style="display:none;width:100%;height:44px;margin-top:8px;border:1px solid var(--bdr);border-radius:6px;background:none;color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">Send a test</button>
+      </div>
+      <div class="srow" style="margin:0 0 16px">
         <div style="font-size:15px;font-weight:700;color:var(--tx);margin-bottom:4px">Card photos</div>
         <div style="font-size:13px;color:var(--tx2);line-height:1.5;margin-bottom:12px">
           Rebuilds the photo list for every card from Google Drive: picks up new scans and replaces COMC images
@@ -36,6 +45,7 @@ function renderSettings() {
         <a href="#" onclick="connectEbay(event)" style="display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:6px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none;font-family:inherit">Connect eBay</a>
       </div>
     </div>`;
+  notifyRender();
 }
 
 async function settingsRefreshPhotos() {
