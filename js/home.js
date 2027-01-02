@@ -3,6 +3,7 @@ let homeQuery = '';
 let homeWatchItems = [];
 let homeWatchFetched = 0;   // when the watch list was last loaded (ms)
 let homeWatchTimer = null;
+let homeWatchFailed = '';    // why the watch list couldn't be read, shown as a notice
 
 const HOME_TILES = [
   ['cardtracker', 'Card Collection', '<rect x="4" y="3" width="12" height="17" rx="1.5"/><path d="M16 6l4 1.2-3.6 13L11 19"/>'],
@@ -59,16 +60,23 @@ function renderHome() {
   if (typeof ctTagBanner === 'function') { ctTagBanner(); Promise.all([ctLoadTags(), ctLoadInHand()]).then(ctTagBanner); }
 }
 
-// Asks eBay for the current watch list (not the Worker's saved copy, which can be 20 minutes old),
-// at most every 5 minutes unless forced by the refresh button. A failed load is retried on the next tick.
+// Shows what the Watchlist tab would (the same /watchlist request), then asks eBay for anything newer.
+// At most every 5 minutes unless forced by the refresh button; a failed load is retried on the next tick.
 async function homeLoadAuctions(force) {
   if (!force && Date.now() - homeWatchFetched < 5 * 60000) return;
   homeWatchFetched = Date.now();
-  try {
-    const data = await (await fetch(`${WORKER_URL}/watchlist?refresh=1`)).json();
-    if (data.error) homeWatchFetched = 0;
-    else homeWatchItems = data.items || [];
-  } catch (e) { homeWatchFetched = 0; /* keep what we had */ }
+  let loaded = false, why = '';
+  for (const path of ['/watchlist', '/watchlist?refresh=1']) {
+    try {
+      const data = await (await fetch(WORKER_URL + path)).json();
+      if (data.error) { why = data.error; continue; }
+      homeWatchItems = data.items || [];
+      loaded = true;
+      homeRenderAuctions();
+    } catch (e) { why = e.message; }
+  }
+  homeWatchFailed = loaded ? '' : why;
+  if (!loaded) homeWatchFetched = 0;
   homeRenderAuctions();
 }
 
@@ -76,6 +84,10 @@ async function homeLoadAuctions(force) {
 function homeRenderAuctions() {
   const box = document.getElementById('auction-banner');
   if (!box) return;
+  if (homeWatchFailed) {
+    box.innerHTML = `<button class="intake-banner" onclick="setSection('watchlist')"><span>Couldn’t check watched auctions</span><span class="intake-banner-go">Open ›</span></button>`;
+    return;
+  }
   const left = homeWatchItems
     .filter(i => wlIsAuction(i) && i.endTime) // by eBay's listing type, same as the Watchlist tab
     .map(i => new Date(i.endTime).getTime() - Date.now())
