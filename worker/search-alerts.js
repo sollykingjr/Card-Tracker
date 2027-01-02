@@ -654,13 +654,14 @@ export async function handleSearchAlertsGet(env, cors) {
 
 export async function handleSearchAlertsPost(request, env, cors) {
   try {
-    const { groups, searches, sections, deleteKeys } = await request.json();
+    const { groups, searches, sections, pw, deleteKeys } = await request.json();
     const saved = await env.CACHE.get('player_search_alerts');
     let current = saved ? JSON.parse(saved) : { groups: [], searches: [], sections: [] };
     if (Array.isArray(current)) current = { groups: [], searches: current, sections: [] };
     if (groups !== undefined) current.groups = groups;
     if (searches !== undefined) current.searches = searches;
     if (sections !== undefined) current.sections = sections;
+    if (pw !== undefined) current.pw = pw; // Prospect Watch's place in the list
     await env.CACHE.put('player_search_alerts', JSON.stringify(current));
     if (deleteKeys && Array.isArray(deleteKeys)) {
       for (const key of deleteKeys) {

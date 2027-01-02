@@ -32,9 +32,11 @@ const pwIsTarget = i => i.type === 'BIN' && i._est && i._est.pct !== null && Mat
 const pwIsDeal = i => i.type === 'BIN' && i._est && i._est.pct !== null && i._est.pct <= -pw.settings.dealPct;
 const pwTierOk = (i, tier) => !tier || (i._bs !== null && i._bs >= (tier === '5' ? 5 : 4));
 
-// The entry tile pinned at the top of Search Results: shows the live numbers so you know whether to open it
-function pwEntryTileHtml() {
-  return `<div class="sr-tile-card pw-entry"><div class="sr-tile-row"><div class="sr-tile-main" id="pw-entry-main"><div class="sr-tile-name">🎯 Prospect Watch</div><div class="pw-entry-sub" id="pw-entry-sub">&nbsp;</div></div><span id="pw-entry-badge" class="sr-count-badge"></span><span class="pw-entry-go">›</span></div></div>`;
+// The entry tile in the Search Results list (moved with its ··· menu): shows the live numbers so you know whether to open it
+function pwEntryTileHtml(idx, len) {
+  const move = (dir, label, off) => `<button class="sr-menu-item sr-menu-move-${dir}" data-toptype="pw" data-id="pw" data-container="top" ${off ? 'disabled' : ''}>${label}</button>`;
+  const menu = `<div class="sr-menu-wrap"><button class="sr-menu-btn" data-id="pw">···</button><div class="sr-menu-dropdown" id="srm-pw" style="display:none">${move('up', 'Move Up', idx === 0)}${move('down', 'Move Down', idx === len - 1)}</div></div>`;
+  return `<div class="sr-tile-card pw-entry"><div class="sr-tile-row"><div class="sr-tile-main" id="pw-entry-main"><div class="sr-tile-name">🎯 Prospect Watch</div><div class="pw-entry-sub" id="pw-entry-sub">&nbsp;</div></div><span id="pw-entry-badge" class="sr-count-badge"></span><span class="pw-entry-go">›</span>${menu}</div></div>`;
 }
 async function pwWireEntry() {
   const main = document.getElementById('pw-entry-main');

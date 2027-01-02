@@ -384,7 +384,7 @@ async function saveData() {
   const res = await fetch(`${WORKER}/search-alerts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
-    body: JSON.stringify({ groups: srData.groups, searches: srData.searches, sections: srData.sections })
+    body: JSON.stringify({ groups: srData.groups, searches: srData.searches, sections: srData.sections, pw: srData.pw })
   });
   const result = await res.json();
 }
@@ -393,6 +393,8 @@ async function saveData() {
 function getContainerItems(sectionId) {
   if (sectionId === null) {
     return [
+      // Prospect Watch: only its place in the list is saved. -1 = top until it's first moved.
+      { type: 'pw', obj: srData.pw || (srData.pw = { id: 'pw', order: -1 }) },
       ...srData.sections.map(sec => ({ type: 'section', obj: sec })),
       ...srData.groups.filter(g => !g.sectionId).map(g => ({ type: 'group', obj: g })),
       ...srData.searches.filter(s => !s.groupId && !s.sectionId).map(s => ({ type: 'search', obj: s }))
@@ -518,16 +520,17 @@ async function renderList() {
 
   const topItems = getContainerItems(null);
   let html = topItems.map((entry, idx) => {
+    if (entry.type === 'pw') return pwEntryTileHtml(idx, topItems.length);
     if (entry.type === 'section') return renderSectionTile(entry.obj, idx, topItems.length);
     if (entry.type === 'group') return renderGroupTile(entry.obj, idx, topItems.length, 'top');
     return renderSearchTile(entry.obj, idx, topItems.length, 'top');
   }).join('');
 
-  if (topItems.length === 0) {
-    html = '<div class="sr-empty">No searches yet. Add a group or standalone search above.</div>';
+  if (topItems.length === 1) {
+    html += '<div class="sr-empty">No searches yet. Add a group or standalone search above.</div>';
   }
 
-  list.innerHTML = (typeof pwEntryTileHtml === 'function' ? pwEntryTileHtml() : '') + html;
+  list.innerHTML = html;
   wireListEvents();
   if (typeof pwWireEntry === 'function') pwWireEntry();
 
