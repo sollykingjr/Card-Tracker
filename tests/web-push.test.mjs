@@ -44,7 +44,7 @@ assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${p}`), { key: pub, dsaEncod
 assert.equal(JSON.parse(Buffer.from(p, 'base64url')).aud, 'https://web.push.apple.com');
 
 // Outside links fall back to the app
-assert.equal(JSON.parse(pushPayload({ url: 'https://card-app.maxcsolomon.workers.dev/daily-stats' })).notification.navigate, 'https://sollykingjr.github.io/Card-Tracker/');
+assert.equal(JSON.parse(pushPayload({ url: 'https://card-app.maxcsolomon.workers.dev/some-page' })).notification.navigate, 'https://sollykingjr.github.io/Card-Tracker/');
 
 // A broken push never stops Pushover, and a dead device is dropped
 const dead = await sendWebPush(env, { title: 'x' }, async () => new Response('', { status: 410 }));

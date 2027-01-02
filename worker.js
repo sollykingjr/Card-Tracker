@@ -1,7 +1,7 @@
 // ── worker.js — entry point: router + imports
 import { handlePurchaseEmail } from './worker/purchase-email.js';
 import { handleEbayDeletion } from './worker/ebay-deletion.js';
-import { notifyCronFailure, handleDailyStats, sendDailyStatsNotification, handleTestPromotions, handleSbDataGet, handleSbDataPost, handleRateLimitCheck, handleMarketplaceInsightsTest } from './worker/misc.js';
+import { notifyCronFailure, handleTestPromotions, handleSbDataGet, handleSbDataPost, handleRateLimitCheck, handleMarketplaceInsightsTest } from './worker/misc.js';
 import { handleAuthUrl, handleCallback, handleWatchlist, handleSaveTitle, handleAddToWatch, handleRemoveFromWatch, refreshWatchlistCache } from './worker/ebay-watchlist.js';
 import { reconcileListingTags } from './worker/ebay-selling.js';
 import {
@@ -96,9 +96,6 @@ export default {
     } else if (!(event.cron === '0 * * * *' && new Date(event.scheduledTime).getUTCHours() === 10)) {
       await checkPlayerSearches(env);
     }
-    if (event.cron === '0 13 * * *') {
-      await sendDailyStatsNotification(env);
-    }
     if (event.cron === '0 12 * * *') {
       await sendPlayerDigestNotification(env);
     }
@@ -145,7 +142,6 @@ export default {
     if (path === '/watchlist') return handleWatchlist(request, env, cors);
     if (path === '/save-title') return handleSaveTitle(request, env, cors);
     if (path === '/test-promotions') return handleTestPromotions(env, cors);
-    if (path === '/daily-stats') return handleDailyStats(env, cors);  
     if (path === '/watch-players' && request.method === 'GET') return handleWatchPlayers(env, cors);
     if (path === '/player-digest-json') return handlePlayerDigestJson(request, env, cors);
     if (path === '/prospect-watch-settings') return handleWatchSettings(request, env, cors);
