@@ -1577,6 +1577,16 @@ async function showDigest(digestKey, label, searchIdFilter, sortOwner, resume) {
     </div>
   `;
 
+  // The count sticks right under the header, whatever height the header is on this screen
+  const headerEl = root.querySelector('.sr-digest-header');
+  const pinCount = () => {
+    const count = document.getElementById('sr-digest-count');
+    if (count && headerEl.offsetHeight) count.style.top = `${(parseFloat(getComputedStyle(headerEl).top) || 0) + headerEl.offsetHeight}px`;
+  };
+  if (window.ResizeObserver) new ResizeObserver(pinCount).observe(headerEl);
+  window.addEventListener('resize', pinCount);
+  pinCount();
+
   if (filterText) document.getElementById('sr-digest-search').value = filterText;
   srTrackResume({ digestKey, label, searchId: searchIdFilter || null }, () => ({ showAll, filterText, starMode: srStarMode }));
 
