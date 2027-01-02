@@ -59,14 +59,16 @@ function renderHome() {
   if (typeof ctTagBanner === 'function') { ctTagBanner(); Promise.all([ctLoadTags(), ctLoadInHand()]).then(ctTagBanner); }
 }
 
-// Reloads the watch list if it is more than 5 minutes old (or when forced by the refresh button)
+// Asks eBay for the current watch list (not the Worker's saved copy, which can be 20 minutes old),
+// at most every 5 minutes unless forced by the refresh button. A failed load is retried on the next tick.
 async function homeLoadAuctions(force) {
   if (!force && Date.now() - homeWatchFetched < 5 * 60000) return;
   homeWatchFetched = Date.now();
   try {
-    const data = await (await fetch(`${WORKER_URL}/watchlist`)).json();
-    if (!data.error) homeWatchItems = data.items || [];
-  } catch (e) { /* keep what we had */ }
+    const data = await (await fetch(`${WORKER_URL}/watchlist?refresh=1`)).json();
+    if (data.error) homeWatchFetched = 0;
+    else homeWatchItems = data.items || [];
+  } catch (e) { homeWatchFetched = 0; /* keep what we had */ }
   homeRenderAuctions();
 }
 
