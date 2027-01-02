@@ -260,7 +260,7 @@ export async function checkPlayerSearches(env) {
     const hour = parseInt(etHour);
     // Only listings from searches that notify are counted and named
     const announce = dedupeNewItems(digestItems, keywordPushItems(groupMapped.filter(i => wantsPush(group, data.searches, i.searchId)), group, data.searches));
-    if (hour >= 7 && hour < 22 && announce.length > 0) {
+    if (hour >= 7 && hour <= 22 && announce.length > 0) {
       await notify(env, {
           title: `🔍 ${group.label}: ${announce.length} new listing${announce.length !== 1 ? 's' : ''}`,
           message: await pushMessage(env, group, announce, data.searches),
@@ -330,7 +330,7 @@ for (const search of searches) {
    // Send single hourly Pushover if notify is on and within quiet hours
     const etHour = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false });
     const hour = parseInt(etHour);
-    const withinHours = hour >= 7 && hour < 22;
+    const withinHours = hour >= 7 && hour <= 22;
     const announce = keywordPushItems(newMapped, search, data.searches);
     if (search.notify !== false && withinHours && announce.length > 0) {
       await notify(env, {
